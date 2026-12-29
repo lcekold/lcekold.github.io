@@ -1,0 +1,12 @@
+---
+const {kind} = Astro.props;
+---
+<span class="sketch">
+  {kind === 'net' && <svg viewBox="0 0 104 64" fill="none" stroke="var(--blue)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M18 23V11H85V23M18 36v16h67V36M52 36v16" stroke-dasharray="3.3 3" /><path d="M16 31H85" stroke-width="2.8"/><g transform="translate(9 19)"><rect rx="2" width="20" height="23" fill="var(--blue)"/><path d="M5 8h10m-10 5h6" stroke="var(--panel)"/><circle cx="15" cy="17" r="1.4" fill="var(--panel)" stroke="none"/></g><g transform="translate(42 19)"><rect rx="2" width="20" height="23" fill="var(--soft)"/><path d="M5 8h10m-10 5h6" stroke="var(--blue)"/><circle cx="15" cy="17" r="1.4" fill="var(--blue)" stroke="none"/></g><g transform="translate(75 19)"><rect rx="2" width="20" height="23" fill="var(--soft)"/><path d="M5 8h10m-10 5h6" stroke="var(--blue)"/><circle cx="15" cy="17" r="1.4" fill="var(--blue)" stroke="none"/></g></svg>}
+  {kind === 'pulse' && <svg viewBox="0 0 104 64" fill="none" stroke="var(--blue)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><g stroke-width="1" opacity=".42" stroke-dasharray="2 3"><path d="M4 15h95M4 32h95M4 49h95M20 4v55M40 4v55M60 4v55M80 4v55"/></g><path d="M4 41h13V15h15v26h15V15h16v26h14V15h15v26h7" stroke-width="2.5"/><path d="M5 51h30v-6h34v6h30" stroke="var(--accent)"/></svg>}
+  {kind === 'chip' && <svg viewBox="0 0 104 64" fill="none" stroke="var(--blue)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><g transform="translate(26 7)"><rect width="50" height="49" rx="4" fill="var(--soft)"/><rect x="9" y="9" width="32" height="31" rx="2"/><circle cx="15" cy="15" r="1.6" fill="var(--blue)"/><path d="M7 -6v6m0 49v6M-7 7h7m50 0h7"/><path d="M14 -6v6m0 49v6M-7 14h7m50 0h7"/><path d="M21 -6v6m0 49v6M-7 21h7m50 0h7"/><path d="M28 -6v6m0 49v6M-7 28h7m50 0h7"/><path d="M35 -6v6m0 49v6M-7 35h7m50 0h7"/><path d="M42 -6v6m0 49v6M-7 42h7m50 0h7"/><path d="M19 26h12m-12 5h8"/></g></svg>}
+</span>
+<style>
+  .sketch { display:grid; place-items:center; background:var(--soft); border-radius:8px; }
+  svg { display:block; width:82%; height:auto; }
+</style>

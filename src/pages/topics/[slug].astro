@@ -1,0 +1,54 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import Sketch from '../../components/Sketch.astro';
+import Timeline from '../../components/Timeline.astro';
+import {getNotes} from '../../lib/site.mjs';
+import {seriesFor} from '../../lib/series.mjs';
+
+/******************************************************************************
+- brief     : 仅对已收录文章的技术专题生成页面。
+- param     : None
+- Return    : 专题路径与该专题实际可见的条目
+- Note      : None
+ ******************************************************************************/
+export async function getStaticPaths() {
+  const paths = [];
+  for (const topic of seriesFor(await getNotes())) paths.push({params: {slug: topic.slug}, props: topic});
+  return paths;
+}
+const {title, summary, entries, art, label} = Astro.props;
+---
+<Base title={title + ' 专题'} description={summary} active="topics">
+  <div class="wrap series">
+    <a class="jump" href="/topics/"><Icon name="back" size={17}/>技术专题</a>
+    <span class="category"> /　{label}</span>
+    <div class="heading">
+      <div>
+        <div class="overline">专题导读</div>
+        <h1>{title}</h1>
+        <p>{summary}</p>
+      </div>
+      <Sketch kind={art}/>
+    </div>
+    <h2>建议阅读顺序　/　{entries.length} 篇</h2>
+    <Timeline {entries}/>
+    <a href="/notes/" class="jump">全部笔记<Icon name="next"/></a>
+  </div>
+</Base>
+<style>
+  .series { max-width: 750px; padding-block: 30px 54px; }
+  .category { font-size: 14px; color: var(--muted); margin-left: 15px; }
+  .heading { display: flex; align-items: center; gap: 36px; margin-block: 36px 42px; }
+  .overline { color: var(--blue); font-weight: 600; font-size: 14px; }
+  .heading :global(.sketch) { width: 138px; height: 104px; flex: none; }
+  h1 { font-size: clamp(28px,5vw,38px); margin: 6px 0 13px; }
+  p { color: var(--muted); }
+  h2 { font-size: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+  @media (max-width: 600px) {
+    .series { padding-block: 16px 36px; }
+    .heading { margin-block: 24px 32px; position: relative; }
+    .heading :global(.sketch) { width: 72px; height: 58px; position: absolute; right: 0; top: 6px; }
+    h1 { max-width: calc(100% - 78px); }
+  }
+</style>

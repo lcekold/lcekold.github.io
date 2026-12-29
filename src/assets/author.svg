@@ -1,0 +1,38 @@
+<svg viewBox="0 0 192 192" aria-label="戴耳机的白猫和一块开发板，原创示意头像" role="img" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="cat-sky" x2=".73" y2="1"><stop stop-color="#101b42"/><stop offset=".65" stop-color="#2867a8"/><stop offset="1" stop-color="#48bfd1"/></linearGradient>
+ <linearGradient id="cat-fur" x1=".1" y1=".2" x2=".9" y2=".75"><stop stop-color="#fff7e4"/><stop offset=".6" stop-color="#f8f8fa"/><stop offset="1" stop-color="#cad9ed"/></linearGradient>
+ <linearGradient id="cat-coat" x2=".6" y2="1"><stop stop-color="#119ecb"/><stop offset="1" stop-color="#185496"/></linearGradient>
+ <linearGradient id="cat-board" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#159787"/><stop offset="1" stop-color="#0c4857"/></linearGradient>
+</defs>
+<path fill="url(#cat-sky)" d="M0 0h192v192H0z"/>
+<g fill="none" stroke="#8eeaff" stroke-width="1.6" opacity=".46" stroke-linejoin="round"><path d="M0 108h14l10-10V65l-9-9H0m0 60h18l12-12m133 42v-25l11-11h18m-21-25v-8l12-12h9M0 39h30l12 12h29M121 0v17l15 15h56"/><circle cx="171" cy="85" r="3"/><circle cx="30" cy="104" r="3"/><path d="M66 0v8l12 12h7"/></g>
+<path fill="#ffd674" d="m33 47 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm126-11 1.8 6.2L167 44l-6.2 1.8L159 52l-1.8-6.2L151 44l6.2-1.8ZM23 115l1.7 6.3L31 123l-6.3 1.7L23 131l-1.7-6.3L15 123l6.3-1.7Z"/>
+<g stroke="#152d49" stroke-linecap="round" stroke-linejoin="round">
+<path d="M43 172Q42 127 78 119L123 109Q150 120 156 195L36 204Z" stroke-width="5" fill="url(#cat-coat)"/>
+<path d="M49 87Q31 7 100 14Q157 18 159 92" stroke-width="12" fill="none"/><path d="M47 82Q32 7 100 14Q156 18 159 83" stroke="#82d7ff" stroke-width="3" fill="none"/>
+<rect x="34" y="70" width="25" height="44" rx="10" fill="#5586bd" stroke-width="4"/>
+<path d="M46 69Q43 30 49 19Q66 23 81 41Q96 37 112 41Q126 25 146 20Q150 43 146 68Q158 82 150 104L155 108Q145 136 100 140Q53 139 39 118L45 116Q30 96 46 69Z" stroke-width="5" fill="url(#cat-fur)"/>
+<path d="M49 62Q49 39 53 30Q66 37 69 45Z M122 45Q136 33 142 31L141 60Z" stroke-width="1" stroke="#e6b2a9" fill="#ffa993"/>
+<path d="M53 21Q64 23 80 40L72 48Q64 34 50 30ZM111 42Q126 26 146 21L146 32L134 37L126 52Z" stroke="none" fill="#eeb273"/>
+<path d="M83 43l4 11 6-13m6-1 2 12 6-11" stroke="none" fill="#b6c4d6"/>
+<path d="M43 109Q55 126 88 128Q135 131 149 96L151 106L155 109Q145 136 101 138Q58 138 43 118L47 115Z" stroke="none" fill="#b6d2e7"/>
+<path d="M52 76Q60 71 70 78M100 74Q110 67 121 71" stroke-width="3.8" fill="none"/>
+<ellipse fill="#12263e" cx="65" cy="91" rx="7.8" ry="10.5"/><ellipse fill="#12263e" cx="110" cy="88" rx="8.2" ry="11.5"/>
+<path fill="none" stroke="#3ebddd" stroke-width="3" d="M62 97q4 3 6 0M107 95q4 3 7-1"/>
+<g stroke="none" fill="white"><circle cx="62" cy="87" r="3.3"/><circle cx="107" cy="84" r="3.8"/></g>
+<g fill="#ff9990" opacity=".8" stroke="none"><ellipse cx="57" cy="105" rx="8" ry="4"/><ellipse cx="119" cy="102" rx="8" ry="4"/></g>
+<path d="M78 100q4-3 10-1l-5 5Z" fill="#ab655f" stroke-width="1.4"/><path d="M83 103Q85 111 92 106M83 103Q82 111 76 107M47 102L27 98M48 109L27 112" stroke-width="2.7" fill="none"/>
+<g transform="rotate(-8 148 95)"><rect x="136" y="67" width="31" height="54" rx="14" fill="#1c3865" stroke-width="4.5"/><rect x="145" y="72" width="23" height="42" rx="10" fill="#578bd7" stroke-width="2.7"/><path d="M155 81v25" stroke-width="4" stroke="#9df1ff"/></g>
+<path d="M153 117Q150 138 128 136L117 132" stroke-width="4" fill="none"/><rect width="16" height="8" rx="4" x="105" y="128" fill="#245582" stroke-width="3"/>
+<path d="M110 150l19-11 12 16m-80-22-9 12 8 8" stroke-width="4" stroke="#7deaff" fill="none"/>
+<g transform="rotate(-12 84 173)">
+ <rect x="50" y="146" width="75" height="55" rx="5" fill="url(#cat-board)" stroke-width="4"/>
+ <path d="M56 157h12l8 8h9m30 16h-9l-7-7h-3m12-18-7 8H91m-35 19h11l10-9" fill="none" stroke="#70e6b2" stroke-width="2"/>
+ <path d="M75 166h25m-25 6h25m-25 6h25m-18-19v26m6-26v26m6-26v26" stroke="#ffd579" stroke-width="3.1"/>
+ <rect x="78" y="162" width="19" height="19" rx="2" fill="#111d34" stroke-width="2"/>
+ <circle cx="59" cy="152" r="2.5" fill="#ffba49"/><circle cx="116" cy="152" r="2.5" fill="#84eeff"/>
+</g>
+<path d="M34 179Q28 160 44 154C61 145 71 165 62 171L47 180Z M112 165C111 158 121 144 132 149C146 156 140 167 128 173Z" fill="url(#cat-fur)" stroke-width="4"/>
+<path d="M45 155l3 7m5-8 2 6m68-10-2 6m10-6-2 8" stroke-width="2.2" stroke="#8297ab"/>
+</g></svg>

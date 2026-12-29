@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import Article from '../../components/reader/Article.astro';
+import {getNotes, getArticle, relatedNotes} from '../../lib/site.mjs';
+
+/******************************************************************************
+- brief     : 为每篇已授权的笔记生成独立路径。
+- param     : None
+- Return    : 静态路径和元数据数组
+- Note      : None
+ ******************************************************************************/
+export async function getStaticPaths() {
+  const paths = [];
+  const notes = await getNotes();
+  for (const note of notes) {
+    paths.push({params: {slug: note.slug}, props: {note, related: relatedNotes(note, notes)}});
+  }
+  return paths;
+}
+const {note, related} = Astro.props;
+const article = getArticle(note.slug);
+---
+<Base title={note.listTitle ?? note.title} description={note.summary} active="notes" article={true}>
+  <Article {note} {related} {...article} />
+</Base>

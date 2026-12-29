@@ -1,0 +1,34 @@
+---
+import Base from '../../layouts/Base.astro';
+import Profile from '../../components/Profile.astro';
+import Timeline from '../../components/Timeline.astro';
+import Directions from '../../components/Directions.astro';
+import {getNotes, getProjects} from '../../lib/site.mjs';
+import {directions} from '../../data/site.mjs';
+
+const projects = await getProjects();
+const entries = [];
+if (projects.length) {
+  for (const item of projects.slice(0, 3)) entries.push({item, label: item.role});
+} else {
+  const notes = new Map();
+  for (const item of await getNotes()) notes.set(item.slug, item);
+  const selected = ['ethercat-redundancy', 'freertos-mutex', 'bootloader-app'];
+  for (const [index, slug] of selected.entries()) {
+    const item = notes.get(slug);
+    if (item) entries.push({item, label: directions[index].title});
+  }
+}
+---
+<Base title="关于我" active="about">
+  <div class="wrap">
+    <Profile/>
+    {entries.length > 0 &&
+      <section>
+        <h2 class="center-title">{projects.length > 0 ? '代表项目' : '代表笔记'}</h2>
+        <Timeline {entries}/>
+      </section>
+    }
+    <Directions title="技术方向"/>
+  </div>
+</Base>

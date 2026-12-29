@@ -1,0 +1,37 @@
+---
+import Base from '../../layouts/Base.astro';
+import Timeline from '../../components/Timeline.astro';
+import Article from '../../components/reader/Article.astro';
+import {getProjects, getArticle} from '../../lib/site.mjs';
+
+/******************************************************************************
+- brief     : 按实际公开案例决定是否生成项目目录和详情页。
+- param     : None
+- Return    : 包含目录和案例路由的数组，没有获准资料时为空
+- Note      : None
+ ******************************************************************************/
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  if (!projects.length) return [];
+  const paths = [];
+  const entries = [];
+  for (const project of projects) {
+    paths.push({params: {slug: project.slug}, props: {project}});
+    entries.push({item: project, label: project.role});
+  }
+  paths.push({params: {slug: undefined}, props: {entries}});
+  return paths;
+}
+const {entries, project} = Astro.props;
+const page = project ? getArticle(project.slug) : null;
+---
+<Base title={project?.title ?? '公开项目'} active="projects" description={project?.summary}>
+  {project ? (
+    <Article note={project} related={[]} {...page} project={true} />
+  ) : (
+    <div class="wrap projects"><h1 class="center-title">公开项目</h1><Timeline {entries}/></div>
+  )}
+</Base>
+<style>
+  .projects { padding-block: 50px 70px; }
+</style>

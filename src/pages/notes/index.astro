@@ -1,0 +1,8 @@
+---
+import Library from '../../components/library/Library.astro';
+import { buildCatalog } from '../../components/library/catalog.mjs';
+import { getNotes } from '../../lib/site.mjs';
+
+const { first } = buildCatalog(await getNotes());
+---
+<Library {...first} />

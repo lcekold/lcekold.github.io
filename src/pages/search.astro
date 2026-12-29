@@ -1,0 +1,148 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import NoteList from '../components/library/NoteList.astro';
+import { getNotes } from '../lib/site.mjs';
+
+const notes = (await getNotes()).slice(0, 3);
+const examples = ['EtherCAT', '线缆冗余', 'xSemaphoreTake', 'Bootloader+APP'];
+---
+<Base title="搜索笔记" active="search" description="搜索笔记中的协议名、代码标识符或故障现象。">
+    <div class="wrap search-page">
+        <h1>搜索笔记</h1>
+        <noscript>
+            <p>全文搜索需要 JavaScript。你仍可<a href="/notes/">按目录浏览笔记</a>。</p>
+        </noscript>
+        <div id="search-tools" hidden>
+            <form id="search-form" action="/search/" method="get" role="search">
+                <button type="submit" aria-label="搜索"><Icon name="find" size={22} /></button>
+                <input type="text" id="search-input" name="q" aria-label="搜索关键词" aria-describedby="search-keys"
+                       placeholder="搜索关键词或代码…" maxlength="160" autocomplete="off"
+                       autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+                <button type="button" id="search-clear" aria-label="清空搜索" hidden>
+                    <Icon name="close" />
+                </button>
+            </form>
+            <div class="suggestions">
+                <span>试试</span>
+                {examples.map(
+                    /******************************************************************************
+                    - brief     : 为示例查询生成可收藏的站内搜索地址
+                    - param     : [in] term - 示例关键词
+                    - Return    : 带查询参数的站内链接
+                    - Note      : 关键词中的加号必须保留为文字
+                     ******************************************************************************/
+                    (term) => <a href={'/search/?q=' + encodeURIComponent(term)}>{term}</a>
+                )}
+                <span id="search-keys">↑ ↓ 选择笔记　Enter 打开</span>
+            </div>
+        </div>
+        <h2 id="search-status" aria-live="polite" aria-atomic="true">常用笔记</h2>
+        <div id="suggested-notes"><NoteList notes={notes} summaries /></div>
+        <div id="search-results"></div>
+        <template id="search-item">
+            <NoteList notes={[{url:'/notes/'}]} summaries />
+        </template>
+        <div id="search-empty" class="message" hidden>
+            <Icon name="find" size={28} />
+            <p>可以试试更短的关键词，或按目录浏览。</p>
+            <button type="button" id="search-reset" class="btn">清空搜索</button>
+            <a class="btn" href="/notes/">浏览笔记库</a>
+        </div>
+        <div id="search-error" class="message" hidden>
+            <p>搜索索引暂时无法加载。请检查网络后重试。</p>
+            <button type="button" id="search-retry" class="btn">重试</button>
+            <a class="btn" href="/notes/">浏览笔记库</a>
+        </div>
+        <nav id="search-pages" aria-label="搜索结果分页" hidden>
+            <a id="search-prev" rel="prev"><Icon name="back" />上一页</a>
+            <span id="search-page-number"></span>
+            <a id="search-next" rel="next">下一页<Icon name="next" /></a>
+        </nav>
+    </div>
+</Base>
+
+<script src="../components/library/search.mjs"></script>
+
+<style>
+    .search-page { max-width: 850px; padding-block: 42px 54px; min-height: 570px; }
+    [hidden] { display: none !important; }
+    h1 { font-size: 37px; line-height: 1.3; margin: 0 0 29px; }
+    form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 9px;
+        border: 1px solid var(--blue);
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--blue);
+    }
+    form:focus-within { box-shadow: 0 0 0 3px var(--soft); }
+    form button {
+        display: grid;
+        place-items: center;
+        height: 44px;
+        width: 44px;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        border: 0;
+        border-radius: 50%;
+    }
+    form button:hover { background: var(--soft); }
+    #search-clear { color: var(--muted); }
+    input {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        font-size: 18px;
+        line-height: 1.5;
+        background: transparent;
+        color: var(--ink);
+        border: none;
+        padding: 6px 0;
+    }
+    input::placeholder { color: var(--muted); }
+    .suggestions, #search-pages {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 14px;
+        gap: 0 16px;
+        margin-block: 9px 17px;
+    }
+    .suggestions a, #search-pages a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--blue);
+        gap: 7px;
+        text-underline-offset: 4px;
+    }
+    .suggestions a, .search-page p a { text-decoration: underline; }
+    #search-keys { margin-left: auto; font-size: 13px; }
+    #search-pages { justify-content: space-between; margin-top: 18px; }
+    #search-pages a:not([href]) { visibility: hidden; }
+    h2 {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 15px;
+        margin: 8px 0 1px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 15px;
+    }
+    .message { padding: 44px 0; text-align: center; }
+    .message p { color: var(--muted); margin: 10px 0 16px; }
+    .message .btn { margin: 5px; }
+    @media (max-width: 760px) {
+        .search-page { padding-block: 24px 34px; }
+        h1 { font-size: 32px; margin-bottom: 20px; }
+        input { font-size: 16px; }
+        form { padding: 4px; gap: 3px; }
+        .suggestions, #search-pages { column-gap: 11px; font-size: 13px; }
+        .suggestions { margin: 5px 0 13px; }
+        #search-keys { display: none; }
+    }
+</style>

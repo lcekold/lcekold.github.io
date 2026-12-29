@@ -1,0 +1,58 @@
+---
+import Icon from './Icon.astro';
+import {directions} from '../data/site.mjs';
+import {getNotes} from '../lib/site.mjs';
+const {title = '技术专题'} = Astro.props;
+const known = new Set();
+for (const note of await getNotes()) {
+  known.add(note.url);
+  if (note.topic) known.add(note.topic.url);
+}
+---
+<section class="directions" aria-label={title}>
+  <h2 class="center-title">{title}</h2>
+  <div class="directions-grid">
+    {directions.map(
+      /******************************************************************************
+- brief     : 展示可通过笔记核实的技术方向。
+- param     : [in] group - 方向名称、图标及相关网址
+- Return    : 含有效技术标签的栏目
+- Note      : None
+ ******************************************************************************/
+      (group) => (
+        <div>
+          <h3><Icon name={group.icon} size={20}/>{group.title}</h3>
+          <div class="tags">
+            {group.links.map(
+              /******************************************************************************
+- brief     : 让技术名称直接链接到相应的文章和专题。
+- param     : [in] pair - 标签与站内网址
+- Return    : 有效链接，未公开的资料无输出
+- Note      : None
+ ******************************************************************************/
+              ([label, url]) => known.has(url) && <a class="tag" href={url}>{label}</a>
+            )}
+          </div>
+        </div>
+      )
+    )}
+  </div>
+</section>
+<style>
+  .directions { padding: 36px 0 64px; }
+  .directions-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; padding: 8px 0; }
+  h3, .tags { display: flex; align-items: center; justify-content: center; gap: 9px; }
+  h3 { font-size: 17px; margin-bottom: 14px; }
+  h3 :global(svg) { color: var(--blue); }
+  .tags { flex-wrap: wrap; gap: 7px; }
+  .tag { color: var(--blue); background: var(--tint); font-size: 14px; }
+  .tag:hover { text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 920px) {
+    .tag { padding-inline: 8px; font-size: 13px; }
+  }
+  @media (max-width: 800px) {
+    .directions { padding: 24px 0 38px; }
+    .directions-grid { grid-template-columns: 1fr; gap: 24px; }
+    h3 { margin-bottom: 9px; }
+  }
+</style>

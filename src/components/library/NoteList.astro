@@ -1,0 +1,75 @@
+---
+import Icon from '../Icon.astro';
+
+const { notes, summaries = false } = Astro.props;
+---
+{notes.map(
+    /******************************************************************************
+    - brief     : 显示一篇笔记的所在目录、标题和可选摘要
+    - param     : [in] note - 公开笔记或搜索结果模板的占位对象
+    - Return    : 原生文章链接
+    - Note      : 搜索页也使用相同的结构填充动态结果
+     ******************************************************************************/
+    (note) => (
+        <a class="note-row" href={note.url}>
+            <span class="copy">
+                <span data-directory>{note.directory?.split('/').join(' / ')}</span>
+                <strong data-title>{note.listTitle ?? note.title}</strong>
+                {summaries && <span data-summary>{note.summary}</span>}
+            </span>
+            <Icon name="diagonal" size={17} />
+        </a>
+    )
+)}
+
+<style>
+    .note-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 19px;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        text-decoration: none;
+    }
+    .copy {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    [data-directory] {
+        display: block;
+        color: var(--blue);
+        font-size: 13px;
+        line-height: 1.6;
+        margin-bottom: 4px;
+    }
+    [data-title] {
+        display: block;
+        font-size: 18px;
+        line-height: 1.52;
+        color: var(--ink);
+    }
+    [data-summary] {
+        display: block;
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.65;
+    }
+    .copy :empty { display: none; }
+    .note-row:is(:hover, :focus-visible),
+    .note-row:is(:hover, :focus-visible) [data-title] { color: var(--blue); }
+    .copy :global(mark) {
+        background: var(--soft);
+        color: var(--blue);
+        font-weight: 650;
+        border-radius: 2px;
+    }
+    @media (max-width: 760px) {
+        .note-row { gap: 11px; padding: 16px 0; }
+        [data-title] { font-size: 16px; }
+    }
+</style>

@@ -1,0 +1,46 @@
+---
+import Icon from './Icon.astro';
+const {entries} = Astro.props;
+---
+<ol class="journey">
+  {entries.map(
+    /******************************************************************************
+- brief     : 逐项展示阅读次序或技术方向，整行可以直接打开对应笔记。
+- param     : [in] entry - 标签和文章元数据
+- Return    : 带位置标记的文章链接
+- Note      : None
+ ******************************************************************************/
+    ({label, item}) => (
+      <li>
+        <a href={item.url}>
+          <span class="label">{label}</span>
+          <strong>{item.title} <Icon name="angle" size={17}/></strong>
+          <span class="description">{item.summary}</span>
+        </a>
+      </li>
+    )
+  )}
+</ol>
+<style>
+  .journey { list-style: none; padding: 0 0 0 10px; max-width: 752px; margin: 22px auto 28px; }
+  li { padding: 0 2px 30px 26px; position: relative; }
+  li:last-child { padding-bottom: 1px; }
+  li:not(:last-child)::before {
+    position: absolute; inset: 9px auto -9px 0; content: ""; width: 1.5px; background: var(--border);
+  }
+  li::after {
+    content: ""; position: absolute; top: 6px; left: -5px; width: 12px; height: 12px;
+    border: 2px solid var(--blue); border-radius: 50%; background: var(--panel);
+  }
+  li:has(a:hover, a:focus-visible)::after { background: var(--blue); }
+  a { display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+  .label { font-size: 14px; font-weight: 600; color: var(--blue); }
+  strong { font-size: 19px; line-height: 1.5; }
+  strong :global(svg) { margin-left: 4px; }
+  .description { color: var(--muted); font-size: 15px; }
+  @media (max-width: 600px) {
+    li { padding-left: 19px; padding-bottom: 22px; }
+    strong { font-size: 17px; }
+    .description { font-size: 14px; }
+  }
+</style>

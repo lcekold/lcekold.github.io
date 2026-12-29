@@ -1,0 +1,56 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import Sketch from '../../components/Sketch.astro';
+import {getNotes} from '../../lib/site.mjs';
+import {seriesFor} from '../../lib/series.mjs';
+const series = seriesFor(await getNotes());
+---
+<Base title="技术专题" active="topics" description="顺着工业通信、实时系统与固件开发中的实际问题阅读笔记。">
+  <div class="wrap subjects">
+    <h1>技术专题</h1>
+    <p>顺着一个问题读下去。每组笔记都可以从任意一篇开始。</p>
+    {series.map(
+      /******************************************************************************
+- brief     : 将同一主题的笔记组织为一条阅读路径。
+- param     : [in] topic - 包含公开条目的专题
+- Return    : 专题链接与简短介绍
+- Note      : None
+ ******************************************************************************/
+      (topic) => (
+        <a class="topic" href={topic.url}>
+          <Sketch kind={topic.art}/>
+          <span class="copy">
+            <span class="caption">{topic.label}　/　{topic.entries.length} 篇</span>
+            <strong>{topic.title}</strong>
+            <span>{topic.summary}</span>
+          </span>
+          <Icon name="angle"/>
+        </a>
+      )
+    )}
+    <a class="jump" href="/notes/">浏览全部笔记<Icon name="next"/></a>
+  </div>
+</Base>
+<style>
+  .subjects { max-width: 814px; padding-block: clamp(34px,5vw,60px) 70px; }
+  h1 { font-size: clamp(28px,4vw,36px); margin-bottom: 10px; }
+  p, .copy { color: var(--muted); }
+  p { margin-bottom: 36px; }
+  .topic { display: flex; align-items: center; gap: 25px; border-top: 1px solid var(--line); padding: 26px 0; }
+  .topic :global(.sketch) { width: 116px; height: 90px; flex: none; }
+  .copy { display: grid; gap: 5px; font-size: 15px; }
+  .caption { color: var(--blue); font-size: 13px; font-weight: 600; }
+  strong { font-size: 22px; color: var(--ink); }
+  .topic:hover strong { color: var(--blue); }
+  .topic :global(.icon) { margin-left: auto; }
+  .jump { margin-top: 14px; }
+  @media (max-width: 600px) {
+    p { margin-bottom: 23px; }
+    .topic { gap: 14px; padding: 22px 0; align-items: flex-start; }
+    .topic :global(.sketch) { width: 63px; height: 55px; }
+    strong { font-size: 19px; }
+    .copy { font-size: 14px; }
+    .topic :global(.icon) { display: none; }
+  }
+</style>

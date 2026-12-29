@@ -1,0 +1,87 @@
+---
+import Base from '../layouts/Base.astro';
+import Profile from '../components/Profile.astro';
+import Feature from '../components/Feature.astro';
+import Directions from '../components/Directions.astro';
+import Icon from '../components/Icon.astro';
+import Sketch from '../components/Sketch.astro';
+import Timeline from '../components/Timeline.astro';
+import {getNotes, getProjects} from '../lib/site.mjs';
+
+const notes = await getNotes();
+const selected = new Map();
+for (const note of notes) selected.set(note.slug, note);
+const feature = selected.get('ethercat-redundancy');
+const cards = [];
+for (const [slug, kind] of [['freertos-mutex','pulse'], ['bootloader-app','chip']]) {
+  if (selected.has(slug)) cards.push({note: selected.get(slug), kind});
+}
+const projects = [];
+for (const item of (await getProjects()).slice(0, 2)) projects.push({label: item.role, item});
+---
+<Base active="home">
+  <div class="wrap">
+    <div id="bookmark-message" hidden tabindex="-1" role="status">
+      这条旧链接暂时打不开。你可以<a href="/search/">搜索笔记</a>或<a href="/notes/">浏览目录</a>。
+    </div>
+    <Profile home />
+    {(feature || cards.length > 0) &&
+      <section aria-labelledby="featured">
+        <h2 class="center-title" id="featured">精选笔记</h2>
+        {feature && <Feature note={feature}/>}
+        <div class="lean-notes">
+          {cards.map(
+            /******************************************************************************
+- brief     : 为两篇精选笔记分别显示波形和芯片示意。
+- param     : [in] entry - 精选笔记及示意图类型
+- Return    : 可直接打开正文的摘要链接
+- Note      : None
+ ******************************************************************************/
+            ({note, kind}) => (
+              <a class="teaser" href={note.url}>
+                <Sketch {kind}/>
+                <span class="teaser-text"><strong>{note.title}</strong><small>{note.summary}</small></span>
+                <Icon name="angle" size={16}/>
+              </a>
+            )
+          )}
+        </div>
+      </section>
+    }
+    <div class="all"><a href="/notes/" class="jump">浏览全部笔记<Icon name="next" size={17}/></a></div>
+    {projects.length > 0 &&
+      <section><h2 class="center-title">公开项目</h2><Timeline entries={projects}/></section>
+    }
+    <Directions/>
+  </div>
+  <script src="../scripts/legacy.mjs"></script>
+</Base>
+<style>
+  #bookmark-message { padding: 16px 18px; margin-top: 18px; border-radius: 8px; background: var(--tint); }
+  #bookmark-message a { color: var(--blue); text-decoration: underline; }
+  .lean-notes { margin-top: 17px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 17px; }
+  .teaser {
+    display: flex; align-items: center; gap: 15px; padding: 18px 20px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    min-width: 0; box-shadow: 0 2px 6px var(--shadow);
+  }
+  .teaser:hover { border-color: var(--border); }
+  .teaser :global(.sketch) { width: 57px; height: 55px; flex: none; }
+  .teaser :global(.icon) { color: var(--muted); margin-left: auto; }
+  .teaser-text { display: grid; gap: 4px; line-height: 1.55; overflow-wrap: anywhere; }
+  .teaser-text strong { font-size: 16.5px; font-weight: 650; }
+  small { color: var(--muted); font-size: 13px; }
+  .all { text-align: center; padding-top: 16px; }
+  @media (max-width: 900px) {
+    .teaser { padding: 15px; gap: 10px; }
+    .teaser :global(.sketch) { width: 46px; height: 46px; }
+  }
+  @media (max-width: 740px) {
+    .lean-notes { grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+    .teaser-text strong { font-size: 15.5px; }
+    .all { padding-top: 11px; }
+  }
+  @media (max-width: 365px) {
+    .teaser :global(.icon) { display: none; }
+  }
+</style>

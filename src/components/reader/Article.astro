@@ -1,0 +1,174 @@
+---
+import { browseUrl } from '../library/catalog.mjs';
+import NoteList from '../library/NoteList.astro';
+import Icon from '../Icon.astro';
+import katexStyle from 'katex/dist/katex.min.css?url';
+import EthercatDiagram from './EthercatDiagram.astro';
+import './article.css';
+
+interface Note {
+    slug: string;
+    url: string;
+    title: string;
+    listTitle?: string;
+    filename?: string;
+    summary: string;
+    lead?: string;
+    customSummary?: boolean;
+    category: string;
+    directory: string;
+    tags: string[];
+    date?: string;
+    updated?: string;
+    topic?: { title: string; url: string };
+    role?: string;
+    decision?: string;
+    result?: string;
+    evidence?: string;
+}
+
+interface Props {
+    note: Note;
+    html: string;
+    headings: { depth: number; text: string; id: string }[];
+    related: Note[];
+    hasMath: boolean;
+    project?: boolean;
+}
+
+const { note, html, headings, related, hasMath, project = false } = Astro.props;
+const path = project ? [] : note.directory.split('/').filter(Boolean);
+const crumbs = [];
+for (const [index, label] of path.entries()) {
+    const directory = path.slice(0, index + 1).join('/');
+    crumbs.push({ label, url: browseUrl(directory) });
+}
+
+let firstDepth = 6;
+for (const heading of headings) {
+    firstDepth = Math.min(firstDepth, heading.depth);
+}
+const hasOutline = headings.length > 0;
+const tags = note.tags?.length ? note.tags : [note.category];
+const pivot = note.title.indexOf('与');
+const joinPhrases = pivot > 1 && note.title.length < 24;
+const originalName = note.filename && note.filename !== note.title ? note.filename : undefined;
+---
+
+{hasMath && <link rel="stylesheet" href={katexStyle} />}
+<div class="wrap reader">
+    <nav aria-label="笔记路径" class="reader-path">
+        {project ? <a href="/projects/">公开项目</a> : <a href="/notes/" class="reader-return">笔记库</a>}
+        {crumbs.map(
+            /******************************************************************************
+            - brief     : 输出从一级分类到当前文件夹的导航链接
+            - param     : [in] crumb - 一个已公开的笔记目录及其链接
+            - Return    : 可独立打开的目录链接
+            - Note      : None
+             ******************************************************************************/
+            (crumb) => (
+                <a href={crumb.url}>{crumb.label}</a>
+            )
+        )}
+    </nav>
+    <article class:list={['reader-post', { 'with-outline': hasOutline }]} data-pagefind-body={project ? undefined : ''}
+        itemscope itemtype="https://schema.org/TechArticle">
+        <meta itemprop="articleSection" data-pagefind-meta="directory[content]" content={note.directory} />
+        <meta itemprop="description" data-pagefind-meta="summary[content]" content={note.summary} />
+        <meta data-pagefind-meta="title[content]" content={note.listTitle ?? note.title} />
+        <div class="reader-heading">
+            {note.listTitle && <p class="reader-file">{note.filename}</p>}
+            <h1 itemprop="headline" data-index-name={originalName}
+                data-pagefind-index-attrs={originalName ? 'data-index-name' : undefined}>{joinPhrases ?
+                <><span>{note.title.slice(0, pivot)}</span><span>{note.title.slice(pivot)}</span></> : note.title}</h1>
+            {note.customSummary && note.summary && note.summary !== note.title && (
+                <p class="reader-lead" data-pagefind-weight="3">{note.lead ?? note.summary}</p>
+            )}
+            <div class="reader-meta" data-pagefind-ignore>
+                <span>{tags.join(' · ')}</span>
+                {note.date && <time datetime={note.date}>{note.date}</time>}
+                {note.updated && note.updated !== note.date &&
+                    <time datetime={note.updated}>更新于 {note.updated}</time>}
+                {note.topic && (
+                    <a href={note.topic.url} aria-label={'进入专题 · ' + note.topic.title}>
+                        <Icon name="book" size={17} />
+                        进入专题
+                    </a>
+                )}
+            </div>
+        </div>
+        {hasOutline && (
+            <details class="reader-toc" data-pagefind-ignore>
+                <summary>
+                    <Icon name="list" />
+                    本文目录
+                    <span class="reader-current" aria-hidden="true"></span>
+                </summary>
+                <nav aria-label="本文目录">
+                    {headings.map(
+                        /******************************************************************************
+                        - brief     : 以文章中的首级标题为基准缩进目录项
+                        - param     : [in] section - 当前小节文本、层级和链接
+                        - Return    : 使用标题实际锚点的小节链接
+                        - Note      : None
+                         ******************************************************************************/
+                        (section) => (
+                            <a href={'#' + encodeURIComponent(section.id)}
+                                data-level={Math.min(3, section.depth - firstDepth)}>{section.text}</a>
+                        )
+                    )}
+                </nav>
+            </details>
+        )}
+        <div class="reader-column">
+            {project && (
+                <dl class="case-summary">
+                    <dt>本人职责</dt><dd>{note.role}</dd>
+                    <dt>技术取舍</dt><dd>{note.decision}</dd>
+                    <dt>验证结果</dt><dd>{note.result}</dd>
+                    <dt>公开证据</dt><dd>{note.evidence}</dd>
+                </dl>
+            )}
+            {note.slug === 'ethercat-redundancy' && <EthercatDiagram />}
+            <div class="reader-content" itemprop="articleBody" set:html={html}></div>
+        </div>
+    </article>
+    <div class="reader-end">
+        {project ? <a href="/projects/">返回项目列表</a> : <a href="/notes/" class="reader-return">返回笔记库</a>}
+        <a href="#main">回到顶部 ↑</a>
+    </div>
+    {related.length > 0 && (
+        <section class="reader-related" aria-label="延伸阅读">
+            <h2>延伸阅读</h2>
+            <NoteList notes={related} />
+        </section>
+    )}
+    <dialog class="image-viewer" aria-label="图片预览">
+        <div class="viewer-bar">
+            <button type="button" class="viewer-zoom">放大图片</button>
+            <a class="viewer-source" target="_blank" rel="noopener noreferrer">查看原图 ↗</a>
+            <form method="dialog">
+                <button type="submit" autofocus>
+                    <Icon name="close" size={20} />
+                    关闭
+                </button>
+            </form>
+        </div>
+        <div class="viewer-stage" role="region" aria-label="图片，可滚动查看细节" tabindex="0"></div>
+        <div class="viewer-info">
+            <button type="button" class="viewer-prev" hidden aria-label="上一张图片">←</button>
+            <p class="viewer-caption" aria-live="polite"></p>
+            <button type="button" class="viewer-next" hidden aria-label="下一张图片">→</button>
+        </div>
+    </dialog>
+</div>
+
+<script>
+    import './reader.mjs';
+</script>
+
+<style>
+    .case-summary { margin-bottom: 32px; overflow-wrap: anywhere; }
+    .case-summary dt { color: var(--blue); font-weight: 650; }
+    .case-summary dd { margin: 4px 0 18px; }
+</style>
