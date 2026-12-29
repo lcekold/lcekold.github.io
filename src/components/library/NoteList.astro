@@ -1,25 +1,51 @@
 ---
 import Icon from '../Icon.astro';
+import {browseUrl} from './catalog.mjs';
 
-const { notes, summaries = false } = Astro.props;
+const { notes, summaries = false, scope } = Astro.props;
+const inLibrary = typeof scope === 'string';
+
+/******************************************************************************
+- brief     : 列表只显示相对当前目录的剩余路径
+- param     : [in] directory - 笔记的完整目录
+- Return    : 已格式化的来源路径
+- Note      : 其他页面仍展示完整目录
+ ******************************************************************************/
+function relativePath(directory = '') {
+    if (directory === scope) return '';
+    const path = scope && directory.startsWith(scope + '/') ? directory.slice(scope.length + 1) : directory;
+    return path.split('/').join(' / ');
+}
 ---
 {notes.map(
     /******************************************************************************
     - brief     : 显示一篇笔记的所在目录、标题和可选摘要
     - param     : [in] note - 公开笔记或搜索结果模板的占位对象
-    - Return    : 原生文章链接
+    - Return    : 文章链接，在笔记库还会生成独立可点击的目录链接
     - Note      : 搜索页也使用相同的结构填充动态结果
      ******************************************************************************/
-    (note) => (
-        <a class="note-row" href={note.url}>
-            <span class="copy">
-                <span data-directory>{note.directory?.split('/').join(' / ')}</span>
-                <strong data-title>{note.listTitle ?? note.title}</strong>
-                {summaries && <span data-summary>{note.summary}</span>}
-            </span>
-            <Icon name="diagonal" size={17} />
-        </a>
-    )
+    (note) => {
+        const path = relativePath(note.directory);
+        return (
+            <>
+                {inLibrary && (path || note.placeholder) && (
+                    <a class="row-folder" href={browseUrl(note.directory)} hidden={!path}>
+                        <Icon name="folder" size={14} />
+                        <span data-path-label>{path}</span>
+                    </a>
+                )}
+                <a class="note-row" href={note.url}>
+                    <span class="copy">
+                        {!inLibrary && <span data-directory>{path}</span>}
+                        <strong data-title>{note.listTitle ?? note.title}</strong>
+                        {note.placeholder && <span data-file></span>}
+                        {summaries && <span data-summary>{note.summary}</span>}
+                    </span>
+                    <Icon name="diagonal" size={17} />
+                </a>
+            </>
+        );
+    }
 )}
 
 <style>
@@ -32,6 +58,24 @@ const { notes, summaries = false } = Astro.props;
         border-bottom: 1px solid var(--line);
         color: var(--muted);
         text-decoration: none;
+    }
+    .row-folder {
+        display: flex;
+        width: fit-content;
+        max-width: 100%;
+        gap: 6px;
+        align-items: center;
+        color: var(--blue);
+        font-size: 13px;
+        min-height: 40px;
+        padding-block: 12px 4px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+    .row-folder:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .row-folder:not([hidden]) + .note-row {
+        min-height: 44px;
+        padding-block: 0 14px;
     }
     .copy {
         display: block;
@@ -52,7 +96,7 @@ const { notes, summaries = false } = Astro.props;
         line-height: 1.52;
         color: var(--ink);
     }
-    [data-summary] {
+    [data-summary], [data-file] {
         display: block;
         margin-top: 6px;
         color: var(--muted);
@@ -62,11 +106,14 @@ const { notes, summaries = false } = Astro.props;
     .copy :empty { display: none; }
     .note-row:is(:hover, :focus-visible),
     .note-row:is(:hover, :focus-visible) [data-title] { color: var(--blue); }
-    .copy :global(mark) {
+    .copy :global(mark), .row-folder :global(mark) {
         background: var(--soft);
         color: var(--blue);
         font-weight: 650;
         border-radius: 2px;
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+        .row-folder { min-height: 44px; padding-block: 9px 2px; }
     }
     @media (max-width: 760px) {
         .note-row { gap: 11px; padding: 16px 0; }

@@ -195,16 +195,35 @@
 /* 长文先排版视口附近的内容，保留所有标题节点供目录与浏览器直接定位。
    打印和带锚点的访问使用完整排版，避免跨节跳转后内容偏移。 */
 @media screen {
-    .reader-content:not(:has(:target)) > :is(p, .table-scroll, ul, ol, blockquote, figure, .code-block) {
+    /* 接线图占据首屏时，浏览器可以稍后再为下方长文逐段排版。 */
+    .wire-lesson ~ .reader-content:not(:has(:target)) {
         content-visibility: auto;
-        contain-intrinsic-block-size: auto 6em;
+        contain-intrinsic-block-size: auto 200em;
+        overflow-clip-margin: 8px;
     }
-    .reader-content:not(:has(:target)) > :is(.table-scroll, figure, .code-block) {
-        contain-intrinsic-block-size: auto 20em;
-    }
-    .reader-content:not(:has(:target)) > :is(h2, h3, h4, h5, h6) {
-        content-visibility: auto;
-        contain-intrinsic-block-size: auto 1.48em;
+    /* WebKit 逐段展开时会把快速滚动的目标推离视口，改为一次排完整篇正文。 */
+    @supports not (-webkit-hyphens: auto) {
+        .reader-content:not(:has(:target)) > :is(p, .table-scroll, blockquote, figure, .code-block) {
+            content-visibility: auto;
+            contain-intrinsic-block-size: auto 6em;
+        }
+        /* 长列表按每一项预留高度，避免整组展开时挤走页脚。裁切边界还要容得下序号。 */
+        .reader-content:not(:has(:target)) > :is(ul, ol):nth-last-child(n+7) > li {
+            content-visibility: auto;
+            contain-intrinsic-block-size: auto 11em;
+            overflow-clip-margin: 3em;
+        }
+        .reader-content:not(:has(:target)) > :is(.table-scroll, figure, .code-block) {
+            contain-intrinsic-block-size: auto 20em;
+        }
+        .reader-content:not(:has(:target)) > :is(h2, h3, h4, h5, h6) {
+            content-visibility: auto;
+            contain-intrinsic-block-size: auto 1.48em;
+        }
+        /* 让末尾的标题和段落始终占用实际高度，键盘跳到页底时不再挪动。 */
+        .reader-content:not(:has(:target)) > :nth-last-child(-n+6):not(.table-scroll) {
+            content-visibility: visible;
+        }
     }
     .reader-related {
         content-visibility: auto;

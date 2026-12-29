@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {launch} from 'chrome-launcher';
 import lighthouse from 'lighthouse';
+import {browseUrl} from '../src/components/library/catalog.mjs';
 
 const base = 'http://127.0.0.1:4321';
 const output = 'reports/lighthouse';
 mkdirSync(output, {recursive:true});
 const routes = {
-  home: '/', library: '/notes/', ordinary: '/notes/bootloader-app/', long: '/notes/ethercat-redundancy/',
+  home: '/', library: '/notes/', guide: browseUrl('工控/EtherCAT'),
+  ordinary: '/notes/bootloader-app/', long: '/notes/ethercat-redundancy/',
 };
 const report = {};
 

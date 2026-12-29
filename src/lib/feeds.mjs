@@ -1,6 +1,6 @@
 import {writeFileSync} from 'node:fs';
 import {origin, profile} from '../data/site.mjs';
-import {seriesFor} from './series.mjs';
+import {directoryUrls} from '../components/library/catalog.mjs';
 
 /******************************************************************************
 - brief     : 将笔记标题或摘要写入 XML 文本节点，排除 XML 不支持的控制字符。
@@ -21,8 +21,7 @@ function xml(value) {
 - Note      : 索引不使用工作区文件的修改时间，草稿不进入任何索引。
  ******************************************************************************/
 export function publishIndexes(notes, projects) {
-  const pages = new Set(['/', '/notes/', '/topics/', '/about/']);
-  for (const topic of seriesFor(notes)) pages.add(topic.url);
+  const pages = new Set(['/', '/notes/', '/about/', ...directoryUrls(notes).values()]);
   if (projects.length) pages.add('/projects/');
   const feed = ['<?xml version="1.0" encoding="UTF-8"?>', '<rss version="2.0"><channel>',
     '<title>朝花夕拾</title>', '<link>' + origin + '/</link>',

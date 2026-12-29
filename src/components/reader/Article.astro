@@ -20,7 +20,7 @@ interface Note {
     tags: string[];
     date?: string;
     updated?: string;
-    topic?: { title: string; url: string };
+    guide?: { title: string; url: string };
     role?: string;
     decision?: string;
     result?: string;
@@ -89,10 +89,10 @@ const originalName = note.filename && note.filename !== note.title ? note.filena
                 {note.date && <time datetime={note.date}>{note.date}</time>}
                 {note.updated && note.updated !== note.date &&
                     <time datetime={note.updated}>更新于 {note.updated}</time>}
-                {note.topic && (
-                    <a href={note.topic.url} aria-label={'进入专题 · ' + note.topic.title}>
-                        <Icon name="book" size={17} />
-                        进入专题
+                {note.guide && (
+                    <a href={note.guide.url} aria-label={note.guide.title + ' 学习路线'}>
+                        <Icon name="route" size={17} />
+                        学习路线
                     </a>
                 )}
             </div>

@@ -2,17 +2,22 @@
 import Icon from './Icon.astro';
 import {directions} from '../data/site.mjs';
 import {getNotes} from '../lib/site.mjs';
-const {title = '技术专题'} = Astro.props;
-const known = new Set();
-for (const note of await getNotes()) {
-  known.add(note.url);
-  if (note.topic) known.add(note.topic.url);
+import {directoryUrls} from './library/catalog.mjs';
+const {title = '按方向阅读'} = Astro.props;
+const notes = await getNotes();
+const known = new Set(directoryUrls(notes).values());
+for (const note of notes) known.add(note.url);
+const visible = [];
+for (const group of directions) {
+  const links = [];
+  for (const pair of group.links) if (known.has(pair[1])) links.push(pair);
+  if (links.length) visible.push({...group, links});
 }
 ---
-<section class="directions" aria-label={title}>
+{visible.length > 0 && <section class="directions" aria-label={title}>
   <h2 class="center-title">{title}</h2>
   <div class="directions-grid">
-    {directions.map(
+    {visible.map(
       /******************************************************************************
 - brief     : 展示可通过笔记核实的技术方向。
 - param     : [in] group - 方向名称、图标及相关网址
@@ -25,19 +30,19 @@ for (const note of await getNotes()) {
           <div class="tags">
             {group.links.map(
               /******************************************************************************
-- brief     : 让技术名称直接链接到相应的文章和专题。
+- brief     : 让技术名称直接链接到相应的文章和笔记目录。
 - param     : [in] pair - 标签与站内网址
 - Return    : 有效链接，未公开的资料无输出
 - Note      : None
  ******************************************************************************/
-              ([label, url]) => known.has(url) && <a class="tag" href={url}>{label}</a>
+              ([label, url]) => <a class="tag" href={url}>{label}</a>
             )}
           </div>
         </div>
       )
     )}
   </div>
-</section>
+</section>}
 <style>
   .directions { padding: 36px 0 64px; }
   .directions-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 20px; padding: 8px 0; }

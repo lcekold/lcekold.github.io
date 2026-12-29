@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browseUrl, buildCatalog } from '../../src/components/library/catalog.mjs';
+import { browseUrl, buildCatalog, directoryUrls, topicRedirects } from '../../src/components/library/catalog.mjs';
+import { libraryIndex, matchNotes, matchQuestions } from '../../src/components/library/filter.mjs';
+import { buildGuides, guideFor } from '../../src/lib/guides.mjs';
 
 /******************************************************************************
 - brief     : 合成同一目录中标题相同但地址不同的有序笔记
@@ -134,3 +136,110 @@ test('笔记库没有公开文章时只生成首页', emptyLibrary);
 test('首页和分类独立分页，跨页时保留全部同名笔记', pagination);
 test('多级目录按路径归类，父子计数与排序一致', directoryTree);
 test('分类地址区分完整路径、大小写和特殊字符', stableDirectoryKeys);
+
+/******************************************************************************
+- brief     : 检查精选笔记仅置顶在首页，进入目录时遵循章节数字顺序
+- param     : None
+- Return    : None
+- Note      : 父级内的同名子目录也不得打乱输入顺序
+ ******************************************************************************/
+function chapterOrder() {
+    const directory = '工控/EtherCAT';
+    const sequence = notesIn(directory, 12);
+    const selected = [sequence[11], ...sequence.slice(0, 11)];
+    const pages = routesOf(buildCatalog(Object.freeze(selected)));
+    assert.deepEqual(pages.get('/notes/').notes, selected);
+    assert.deepEqual(pages.get(browseUrl(directory)).notes, sequence);
+}
+
+/******************************************************************************
+- brief     : 检查旧专题书签在不同公开范围下的目标，与目录树保持一致
+- param     : None
+- Return    : None
+- Note      : None
+ ******************************************************************************/
+function legacyFolders() {
+    const nested = notesIn('工控/EtherCAT/冗余', 1);
+    const dirs = directoryUrls(nested);
+    assert.equal(dirs.size, 3);
+    assert.equal(dirs.get('工控'), browseUrl('工控'));
+    const paths = topicRedirects(nested);
+    assert.equal(paths.size, 4);
+    assert.equal(paths.get('/topics/'), '/notes/');
+    assert.equal(paths.get('/topics/ethercat/'), browseUrl('工控/EtherCAT'));
+    assert.equal(paths.get('/topics/freertos/'), '/notes/');
+    assert.equal(paths.get('/topics/firmware/'), '/notes/');
+    for (const value of topicRedirects([]).values()) assert.equal(value, '/notes/');
+}
+
+/******************************************************************************
+- brief     : 仅为本次公开且拥有所需小节的文章生成路线和问题
+- param     : None
+- Return    : None
+- Note      : 缺失、重复、转为草稿的小节或文章均不可错链到另一篇
+ ******************************************************************************/
+function publicGuides() {
+    const directory = '编程语言/C';
+    const first = {directory, filename: '起点', slug: 'a', url: '/notes/a/'};
+    const second = {directory: directory + '/内存', filename: '示例', slug: 'b', url: '/notes/b/'};
+    const other = {...second, directory: '编程语言/C++/内存', slug: 'c', url: '/notes/c/'};
+    const step = ['函数调用', '内存/示例', '函数栈'];
+    const plans = [{
+        directory, title: 'C 语言', icon: 'code',
+        routes: [['入门', [['内存', '起点'], step]], ['缺文', [step, ['待审', '未公开']]]],
+        questions: [['栈是什么？', '内存/示例', '函数栈'], ['旧小节？', '起点', '已删除'], ['缺少小节？', '起点']],
+    }];
+    const heading = {text: '函数栈', id: '测试#1 + 栈'};
+    const sections = new Map([['b', [heading]], ['c', [heading]]]);
+    const guides = buildGuides(plans, [first, second, other], sections);
+    assert.equal(guides.length, 1);
+    assert.equal(guides[0].routes.length, 1);
+    assert.equal(guides[0].questions.length, 1);
+    const target = second.url + '#' + encodeURIComponent(heading.id);
+    const index = libraryIndex([{...second, title: '示例'}], guides);
+    assert.equal(matchQuestions(index, directory, 'C 语言 栈')[0].url, target);
+    assert.deepEqual(matchQuestions(index, directory, '编程语言'), []);
+    assert.deepEqual(matchQuestions(index, other.directory, '栈'), []);
+    assert.deepEqual(matchQuestions(libraryIndex([], guides), '', '栈'), []);
+    assert.equal(guides[0].routes[0].steps[1].url, target);
+    assert.equal(guides[0].questions[0].url, target);
+    assert.equal(guideFor(second.directory, guides).url, browseUrl(directory));
+    assert.equal(guideFor(other.directory, guides), undefined);
+    assert.deepEqual(buildGuides(plans, [first, other], sections), []);
+    assert.deepEqual(buildGuides(plans, [first, second], new Map()), []);
+    sections.get('b').push({...heading, id: 'duplicate'});
+    assert.deepEqual(buildGuides(plans, [first, second], sections), []);
+}
+
+/******************************************************************************
+- brief     : 核验筛选范围、文本标点、文件名、标题别名和最小字段集合
+- param     : None
+- Return    : None
+- Note      : 曾经作为首页推荐的文章也须能按原文件名找到
+ ******************************************************************************/
+function scopedFilter() {
+    const directory = '编程语言/C';
+    const entry = {title: '基础', filename: '01-原名', listTitle: '基础 · 入门', directory,
+        url: '/notes/first/', source: 'blog/编程语言/C/01-原名.md', summary: '不进入索引', body: '不进入索引'};
+    const index = libraryIndex([
+        entry,
+        {directory: directory + '/指针', title: '*p++ 与 (*p)++', filename: '示例', url: '/notes/ptr/'},
+        {directory: directory + '++', title: 'C++ 多文件', filename: '编译示例', url: '/notes/cpp/'},
+        {directory: '工控/协议', title: 'MQTT发布#', filename: 'MQTT发布#', url: '/notes/mqtt/'},
+    ]);
+    assert.deepEqual(index[0], {title: entry.listTitle, alias: entry.title, directory, filename: entry.filename, url: entry.url});
+    assert.deepEqual(index[3], {title: 'MQTT发布#', directory: '工控/协议', url: '/notes/mqtt/'});
+    assert.deepEqual(matchNotes(index, directory, '原名.md'), [index[0]]);
+    assert.deepEqual(matchNotes(index, directory, '指针 (*P)++'), [index[1]]);
+    assert.deepEqual(matchNotes(index, directory, '示例'), [index[1]]);
+    assert.deepEqual(matchNotes(index, directory, 'C++'), []);
+    assert.deepEqual(matchNotes(index, '', 'Ｃ＋＋ 多文件'), [index[2]]);
+    assert.deepEqual(matchNotes(index, '', 'mqtt发布#'), [index[3]]);
+    assert.deepEqual(matchNotes(index, '', '不进入索引'), []);
+    assert.deepEqual(matchNotes(index, '', '[.*'), []);
+}
+
+test('根目录保留选读，目录按章节数字排列', chapterOrder);
+test('旧入口只跳转到仍有公开文章的目录', legacyFolders);
+test('学习路线和工程问题只引用明确可访问的正文锚点', publicGuides);
+test('笔记筛选覆盖子目录并按字面匹配标点和原文件名', scopedFilter);

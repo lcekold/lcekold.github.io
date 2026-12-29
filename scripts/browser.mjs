@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import AxeBuilder from '@axe-core/playwright';
+import {browseUrl, topicRedirects} from '../src/components/library/catalog.mjs';
 
 const baseURL = 'http://127.0.0.1:4321';
 const directory = 'reports/screenshots';
@@ -14,8 +15,9 @@ const mutex = '/notes/freertos-mutex/';
 const queries = ['线缆冗余', 'ethercat', 'xSemaphoreTake'];
 const samples = {
   home: '/', notes: '/notes/', search: '/search/?q=' + encodeURIComponent(queries[0]),
-  article: ether, code: mutex, about: '/about/', topics: '/topics/',
-  series: '/topics/ethercat/', resume: '/about/print/', ordinary: '/notes/bootloader-app/',
+  article: ether, code: mutex, about: '/about/', ethercat: browseUrl('工控/EtherCAT'),
+  freertos: browseUrl('嵌入式与硬件/FreeRTOS'), filter: '/notes/?filter=FreeRTOS+%E9%98%9F%E5%88%97',
+  resume: '/about/print/', ordinary: '/notes/bootloader-app/',
 };
 mkdirSync(directory, {recursive: true});
 
@@ -58,15 +60,16 @@ async function layout(page, width, theme, capture, height = width <= 390 ? 844 :
     const response = await page.goto(path, {waitUntil: 'load'});
     assert.equal(response.status(), 200, name);
     if (name === 'search') await page.locator('#search-results .note-row').first().waitFor();
+    if (name === 'filter') await page.locator('#filter-results .note-row').first().waitFor();
     await page.locator('h1').first().waitFor();
     const shape = await page.evaluate(dimensions);
     const label = name + '-' + width + '-' + theme;
     check(shape.width <= shape.viewport + 1, '页面宽度 ' + label + ' ' + shape.width + '/' + shape.viewport);
     if (capture) {
-      const fullPage = ['home', 'about', 'resume', 'series', 'topics'].includes(name);
+      const fullPage = ['home', 'about', 'resume', 'notes', 'ethercat', 'freertos'].includes(name);
       await page.screenshot({path: directory + '/' + label + '.jpg', type: 'jpeg', quality: 90, fullPage});
     }
-    if (capture && width === 390 && ['home','article','about','notes','search','code'].includes(name)) {
+    if (capture && width === 390 && ['home','article','about','notes','search','code','filter','ethercat','freertos'].includes(name)) {
       const audit = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
       const violations = [];
       for (const rule of audit.violations) {
@@ -106,7 +109,7 @@ function transfers() {
 - Note      : None
  ******************************************************************************/
 async function network(browser) {
-  for (const name of ['home','notes','ordinary','article']) {
+  for (const name of ['home','notes','ethercat','ordinary','article']) {
     const context = await browser.newContext({baseURL, viewport: {width: 390, height: 844}});
     const page = await context.newPage();
     await page.goto(samples[name], {waitUntil:'load'});
@@ -114,6 +117,7 @@ async function network(browser) {
     const data = await page.evaluate(transfers);
     report.transfers[name] = data;
     check(!data.paths.join(' ').includes('/pagefind/'), name + ' 未预载搜索程序');
+    check(!data.paths.includes('/library.json'), name + ' 未预载标题筛选索引');
     if (name === 'home') {
       check(data.bytes > 0 && data.bytes <= 500 * 1024, '首页首屏不超过 500 KiB');
       check(!data.paths.join(' ').includes('.jpg'), '首页不预取三张接线原图');
@@ -254,20 +258,157 @@ async function directoryReading(page) {
   await page.goto('/notes/');
   await page.locator('label[for="picker"]').click();
   await page.locator('#library-dirs a').filter({hasText:'工控'}).first().click();
-  await page.locator('.pagination a[rel="next"]').click();
+  await page.locator('#note-list .pagination a[rel="next"]').click();
   const listing = page.url();
   await page.reload();
-  check(await page.locator('.pagination a[rel="prev"]').isVisible(), '指定目录分页可刷新');
-  const item = page.locator('.library .note-row').last();
+  check(await page.locator('#note-list .pagination a[rel="prev"]').isVisible(), '指定目录分页可刷新');
+  const item = page.locator('#note-list .note-row').last();
   await item.evaluate(centerItem);
   const position = await page.evaluate(currentY);
   await item.click();
   await page.locator('.reader-return').first().click();
   await page.waitForURL(listing);
-  await page.locator('.library .note-row').last().waitFor();
+  await page.locator('#note-list .note-row').last().waitFor();
   check(position > 0 && Math.abs(await page.evaluate(currentY) - position) < 8, '从正文返回恢复目录、页码和滚动位置');
+  check(await item.evaluate(focused), '从普通笔记返回后可以继续按 Tab 浏览列表');
 }
 
+
+/******************************************************************************
+- brief     : 验证目录跳页、查找、键盘退出和真实导读入口
+- param     : [in] page - 处于手机尺寸的独立标签页
+- Return    : 完成全部目录与小节断言后结束
+- Note      : 使用当前公开笔记数量推算末页，不依赖固定文章总数。
+ ******************************************************************************/
+async function libraryReading(page) {
+  await page.goto('/notes/');
+  const last = Math.ceil(notes.length / 12);
+  const field = page.locator('#note-filter');
+  check(await page.locator('a[href^="/topics/"]').count() === 0, '笔记库不再使用专题链接');
+  check((await page.locator('.main-nav [aria-current]').textContent()).trim() === '笔记库', '导航选中笔记库');
+  const destination = await page.locator('#note-list .row-folder').first().getAttribute('href');
+  await page.locator('#note-list .row-folder').first().click();
+  await page.waitForURL(baseURL + destination);
+  check(await page.locator('.crumbs strong').isVisible(), '点击蓝色目录名直接浏览同目录笔记');
+  await page.goBack();
+  await page.locator('#page-jump').selectOption(String(last));
+  await page.waitForURL(baseURL + browseUrl('', last));
+  check(await page.locator('#note-list .note-row').count() === notes.length - 12 * (last - 1), '手机页首可直接跳到全部笔记末页');
+  check(await page.locator('[data-guide]').count() === 0, '翻页后省略导读');
+  await page.locator('#footer-jump').selectOption('1');
+  await page.waitForURL(baseURL + '/notes/');
+  await page.locator('label[for="picker"]').click();
+  await page.locator('#dir-toggle').click();
+  const folder = page.locator('#dir-input');
+  check(await folder.evaluate(focused), '打开目录查找时聚焦输入框');
+  await folder.fill('FreeRTOS');
+  check(await page.locator('#dir-tree a[href="' + samples.freertos + '"]').isVisible(), '按目录名查找会展开父目录');
+  await page.locator('a[data-path="嵌入式与硬件/FreeRTOS"] + details > summary').click();
+  check(await page.locator('a[data-path="嵌入式与硬件/FreeRTOS/基本语法"]').isVisible(),
+    '查到父目录后仍可继续展开其完整子目录');
+  await folder.fill('不存在的目录-0364');
+  check(await page.locator('#dir-empty').isVisible(), '找不到目录时显示提示');
+  await folder.press('Escape');
+  check(await page.locator('#dir-toggle').evaluate(focused), '退出查找后焦点回到目录按钮');
+  await page.keyboard.press('Escape');
+  check(await page.locator('#picker').evaluate(focused) && !await page.locator('#library-dirs').isVisible(), '再次按 Esc 收起手机目录');
+  await page.locator('[data-route][href="' + samples.ethercat + '"]').click();
+  await page.waitForURL(baseURL + samples.ethercat);
+  check(await page.locator('[data-guide] .path').count() === 4, 'EtherCAT 提供四条有序学习路线');
+  check(await page.locator('[data-question]').count() === 3, 'EtherCAT 提供三个真实小节入口');
+  const toggler = page.locator('[data-block="routes"] summary');
+  await toggler.focus();
+  await page.keyboard.press('Enter');
+  await page.reload();
+  check(!await page.locator('[data-step]').first().isVisible(), '重新打开时记住导读的折叠选择');
+  await toggler.click();
+  const questions = page.locator('[data-block="questions"] summary');
+  if (!await page.locator('[data-question]').first().isVisible()) await questions.click();
+  const question = page.locator('[data-question]').nth(2);
+  const url = await question.getAttribute('href');
+  await question.click();
+  await page.waitForURL(baseURL + url);
+  const target = decodeURIComponent(url.split('#')[1]);
+  await page.waitForFunction(landedOnSection, target);
+  check(await page.evaluate(landedOnSection, target), '问题链接定位到冗余接线原文小节且不被目录遮挡');
+  await page.locator('.reader-return').first().click();
+  await page.waitForURL(baseURL + samples.ethercat);
+  check(await question.isVisible(), '从工程问题返回后保留展开状态');
+  check(await question.evaluate(focused), '从工程问题返回后焦点仍在刚才的问题上');
+  await field.fill('FreeRTOS');
+  await page.locator('#filter-empty').waitFor();
+  check(await page.locator('#filter-results .note-row').count() === 0, 'EtherCAT 范围不会匹配其他方向的笔记');
+  await page.locator('#widen-search').click();
+  await page.waitForURL(baseURL + '/notes/?filter=FreeRTOS');
+  await page.locator('#filter-results .note-row').first().waitFor();
+  check(await field.inputValue() === 'FreeRTOS', '扩大到全部目录时保留筛选词');
+  await page.locator('#filter-jump').selectOption('2');
+  await page.waitForURL(baseURL + '/notes/?filter=FreeRTOS&p=2');
+  await page.reload();
+  const hit = page.locator('#filter-results .note-row').last();
+  await hit.waitFor();
+  const from = page.url();
+  await hit.evaluate(centerItem);
+  const y = await page.evaluate(currentY);
+  await hit.click();
+  await page.locator('.reader-return').first().click();
+  await page.waitForURL(from);
+  await hit.waitFor();
+  check(await field.inputValue() === 'FreeRTOS' && await page.locator('#filter-jump').inputValue() === '2',
+    '从笔记返回筛选结果时恢复关键词和页码');
+  check(y > 0 && Math.abs(await page.evaluate(currentY) - y) < 8, '恢复筛选结果的浏览位置');
+  check(await hit.evaluate(focused), '从筛选的第二页读完笔记后恢复阅读入口焦点');
+  await field.fill('EtherCAT WKC');
+  const answer = page.locator('#matched-questions .answer').first();
+  await answer.waitFor();
+  await field.press('ArrowDown');
+  check(await answer.evaluate(focused) && (await answer.getAttribute('href')).includes('#section-'),
+    '标题不含 WKC 时也能搜到精确的工程问题小节');
+  await answer.press('Enter');
+  await page.locator('.reader-content :target').waitFor();
+  check((await page.locator('.reader-content :target').textContent()).includes('WKC'), '工程问题结果打开实际 WKC 小节');
+  await page.locator('.reader-return').first().click();
+  await answer.waitFor();
+  check(await answer.evaluate(focused), '返回后焦点回到键盘打开的 WKC 答案');
+  await field.fill('FreeRTOS 队列');
+  await page.waitForURL(baseURL + '/notes/?filter=FreeRTOS+%E9%98%9F%E5%88%97');
+  check(await page.locator('#filter-results a[href="/notes/freertos-queue/"]').count() === 1, '筛选可以组合目录名和标题');
+  const folderUrl = new URL(await page.locator('#filter-results .row-folder:visible').first().getAttribute('href'), baseURL);
+  check(folderUrl.pathname.startsWith('/notes/browse/') && folderUrl.searchParams.get('filter') === 'FreeRTOS 队列',
+    '筛选结果中的目录链接带上原关键词');
+  await field.press('ArrowDown');
+  check(await page.locator('#filter-results .note-row').first().evaluate(focused), '按下方向键可以进入首个匹配结果');
+  await field.fill('MQTT发布#');
+  await page.locator('#filter-results a[href="/notes/mqtt-publish-subscribe/"]').waitFor();
+  check(new URL(page.url()).searchParams.get('filter') === 'MQTT发布#', '筛选支持特殊字符原文件名');
+  await field.press('Escape');
+  check(await field.inputValue() === '' && !new URL(page.url()).search && await page.locator('#browse-view').isVisible(),
+    '清空筛选后回到原始列表');
+  await field.fill('C++');
+  await page.locator('#filter-results .note-row').first().waitFor();
+  await page.locator('.full-search').click();
+  await page.locator('#search-results a').first().waitFor();
+  check(new URL(page.url()).searchParams.get('q') === 'C++', '从标题筛选转为全文搜索时加号不丢失');
+}
+
+/******************************************************************************
+- brief     : 检查标题索引首次加载失败后能在当前目录恢复
+- param     : [in] page - 浏览器独立标签页
+- Return    : 重试与清空判断完成后结束
+- Note      : None
+ ******************************************************************************/
+async function filterRecovery(page) {
+  await page.route('**/library.json*', blockIndex);
+  await page.goto(samples.freertos);
+  await page.locator('#note-filter').fill('队列');
+  await page.locator('#filter-error').waitFor();
+  await page.unroute('**/library.json*', blockIndex);
+  await page.locator('#filter-retry').click();
+  await page.locator('#filter-results .note-row').first().waitFor();
+  check(await page.locator('#filter-results a[href="/notes/freertos-queue/"]').count() === 1, '标题索引重新加载后恢复当前目录结果');
+  await page.locator('#filter-clear').click();
+  check(page.url() === baseURL + samples.freertos, '重试后清空查询不离开原有目录');
+}
 
 /******************************************************************************
 - brief     : 验证冷启动、热搜索、书签查询、代码检索与读后返回。
@@ -526,6 +667,16 @@ async function reader(page) {
 async function staticReading(browser) {
   const context = await browser.newContext({baseURL, javaScriptEnabled:false, viewport:{width:390,height:844}});
   const page = await context.newPage();
+  for (const [oldPath, target] of topicRedirects(notes)) {
+    await page.goto(oldPath, {waitUntil:'commit'});
+    await page.waitForURL(baseURL + target);
+    check(await page.locator('#note-list').isVisible(), '禁用脚本时旧书签进入笔记库 ' + oldPath);
+  }
+  await page.goto(samples.ethercat);
+  check(await page.locator('[data-step]').first().isVisible() && await page.locator('[data-question]').first().isVisible(),
+    '禁用脚本仍可浏览学习路线和工程问题');
+  await page.locator('[data-step]').first().click();
+  check(await page.locator('.reader-content').isVisible() && new URL(page.url()).hash.length > 1, '静态学习步骤直达小节');
   await page.goto(ether);
   const article = await page.locator('.reader-content').textContent();
   check(article.includes('1.1.1 线缆冗余的作用') && article.length > 10000, '无脚本打开完整长文');
@@ -573,6 +724,38 @@ function captureError(error) {
   report.errors.push('浏览器脚本错误 ' + error.name + ' ' + error.message.slice(0,100));
 }
 
+/******************************************************************************
+- brief     : 核对此时能否直接点击文末的返回页首链接
+- param     : None
+- Return    : 链接中心命中且已到页面底部时返回 true
+- Note      : 检查实际点击区域，避免暂未展开的长列表遮挡页脚
+ ******************************************************************************/
+function canGoToTop() {
+  const link = document.querySelector('.reader-end a[href="#main"]');
+  const rect = link.getBoundingClientRect();
+  const actual = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return link.contains(actual) && document.documentElement.scrollHeight - scrollY - innerHeight < 2;
+}
+
+/******************************************************************************
+- brief     : 复核长文中从页首快速到页尾、再回到页首的键盘操作
+- param     : [in] page - 独立的移动端测试页
+- Return    : 检查结束后完成
+- Note      : 覆盖文末参考链接和表格加载时的触控目标
+ ******************************************************************************/
+async function checkFooter(page) {
+  await page.setViewportSize({width:412, height:823});
+  await page.goto(ether);
+  const audit = await new AxeBuilder({page}).withRules(['target-size']).analyze();
+  check(audit.violations.length === 0, '长文参考资料和页尾链接保留独立的触摸区域');
+  await page.keyboard.press('Control+End');
+  await page.waitForFunction(canGoToTop, null, {timeout:4500});
+  check(await page.evaluate(canGoToTop), '从文首按 Ctrl+End 可以直接点击回到顶部');
+  await page.locator('.reader-end a[href="#main"]').click();
+  await page.waitForURL(baseURL + ether + '#main');
+  check(await page.evaluate(currentY) < 90, '点击长文页尾返回链接回到正文开头');
+}
+
 const browser = await chromium.launch({
   channel: process.env.BLOG_BROWSER || 'chrome',
   headless: true,
@@ -591,6 +774,8 @@ try {
   await bookmarks(page);
   await reader(page);
   await directoryReading(page);
+  await libraryReading(page);
+  await filterRecovery(page);
   await staticReading(browser);
   await recovery(await context.newPage());
   console.log('旧书签、正文、打印及错误恢复完成');
@@ -601,6 +786,7 @@ try {
   for (const width of [390,1440,320,768]) await layout(layoutPage, width, 'light', width === 390 || width === 1440);
   await layout(layoutPage,390,'dark',true);
   await layout(layoutPage,1440,'dark',true);
+  await checkFooter(layoutPage);
   await screens.close();
   /* 1440 × 960 的桌面以两倍缩放布局时，等效 CSS 视口为 720 × 480。 */
   const scaled = await browser.newContext({baseURL, deviceScaleFactor: 2});

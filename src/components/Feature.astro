@@ -14,7 +14,7 @@ const images = [{original: illustration}, ...gallery];
     <p id="figure-summary" aria-live="polite">{captions[0].intro}</p>
     <div class="feature-ops">
       <a class="btn primary" href={note.url}>阅读笔记<Icon name="next" size={16}/></a>
-      <a class="jump" href="/topics/ethercat/">浏览专题<Icon name="angle" size={17}/></a>
+      {note.guide && <a class="jump" href={note.guide.url}>学习路线<Icon name="angle" size={17}/></a>}
     </div>
   </div>
   <div class="gallery">

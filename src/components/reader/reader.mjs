@@ -46,7 +46,7 @@ function setReturnLinks() {
     const previous = new URL(document.referrer);
     if (previous.origin !== location.origin) return;
 
-    const sources = { search: '搜索', notes: '笔记库', topics: '专题', about: '关于页' };
+    const sources = { search: '搜索', notes: '笔记库', about: '关于页' };
     const route = previous.pathname.split('/')[1];
     if (!Object.hasOwn(sources, route)) return;
     if (route === 'notes' && previous.pathname !== '/notes/' &&

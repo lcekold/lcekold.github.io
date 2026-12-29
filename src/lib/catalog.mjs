@@ -3,15 +3,10 @@ import {posix} from 'node:path';
 import {analyzeMarkdown} from './markdown/index.mjs';
 import {allowed, articleId, permittedPath, reviewText, splitFrontmatter} from './policy.mjs';
 import {selection, moved} from '../data/selection.mjs';
-import {topics} from '../data/site.mjs';
 
 const about = 'blog/ABOUT/About Me.md';
 const bySource = new Map();
-const series = new Map();
 for (const item of selection) bySource.set(item.source, item);
-for (const topic of topics) {
-  for (const slug of topic.notes) series.set(slug, {title: topic.title, url: '/topics/' + topic.slug + '/'});
-}
 
 export {collectFiles} from './files.mjs';
 
@@ -65,7 +60,7 @@ function metadata(source, body, meta, row) {
     customSummary: Boolean(meta.summary?.trim() || chosen?.summary),
     lead: meta.summary?.trim() ? undefined : chosen?.lead,
     summary: meta.summary?.trim() || chosen?.summary || summary || category + ' · ' + filename,
-    tags: meta.tags ?? [], date: meta.date, updated: meta.updated, topic: series.get(slug),
+    tags: meta.tags ?? [], date: meta.date, updated: meta.updated,
   };
   if (project) {
     for (const field of ['role', 'decision', 'result', 'evidence']) item[field] = meta[field].trim();

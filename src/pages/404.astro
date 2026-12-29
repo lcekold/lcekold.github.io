@@ -11,7 +11,7 @@ const notes = (await getNotes()).slice(0,3);
     <section>
       <span>404　/　朝花夕拾</span>
       <h1>这条链接找不到笔记</h1>
-      <p>可以按原来的标题搜索，或从<a href="/topics/">技术专题</a>重新进入。</p>
+      <p>可以搜索原来的标题，或到笔记库按目录查找。</p>
       <div>
         <a class="btn primary" href="/search/">搜索笔记<Icon name="find" size={16}/></a>
         <a class="btn" href="/notes/">浏览笔记库</a>
@@ -28,6 +28,5 @@ const notes = (await getNotes()).slice(0,3);
   h1 { margin: 15px 0; font-size: clamp(25px,4vw,36px); }
   h2 { font-size: 21px; }
   p { color: var(--muted); margin-bottom: 25px; }
-  p a { text-decoration: underline; color: var(--blue); }
   section > div { display: flex; justify-content: center; gap: 12px; }
 </style>

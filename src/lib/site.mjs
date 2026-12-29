@@ -2,6 +2,7 @@ import {getCollection} from 'astro:content';
 import {readFileSync} from 'node:fs';
 
 const counts = JSON.parse(readFileSync('.cache/counts.json', 'utf8'));
+export const indexUrl = '/library.json?v=' + counts.indexVersion;
 
 /******************************************************************************
 - brief     : 按生成清单中的次序恢复精选和目录排序。
@@ -51,19 +52,19 @@ export function getArticle(slug) {
 }
 
 /******************************************************************************
-- brief     : 优先推荐同专题的前后篇，其次提供原目录中的文章。
+- brief     : 优先推荐当前目录的文章，其次是同一学习路线和相同分类的笔记。
 - param     : [in] note - 当前笔记
               [in] notes - 已排序的公开笔记
 - Return    : 最多三篇不同的笔记
 - Note      : None
  ******************************************************************************/
 export function relatedNotes(note, notes) {
-  const topic = [], siblings = [], other = [];
+  const siblings = [], guided = [], other = [];
   for (const candidate of notes) {
     if (candidate.slug === note.slug) continue;
-    if (note.topic && candidate.topic?.url === note.topic.url) topic.push(candidate);
-    else if (candidate.directory === note.directory) siblings.push(candidate);
+    if (candidate.directory === note.directory) siblings.push(candidate);
+    else if (note.guide && candidate.guide?.url === note.guide.url) guided.push(candidate);
     else if (candidate.category === note.category) other.push(candidate);
   }
-  return [...topic, ...siblings, ...other].slice(0, 3);
+  return [...siblings, ...guided, ...other].slice(0, 3);
 }

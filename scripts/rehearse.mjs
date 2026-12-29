@@ -125,6 +125,16 @@ assert.equal(data('dist/pagefind/pagefind-entry.json').languages['zh-cn'].page_c
 assert.ok(readFileSync(isolated('dist/notes/index.html'), 'utf8').includes(notes[0].title));
 assert.ok(existsSync(isolated('dist/media/' + fingerprint(image) + '.png')));
 passed('无元数据新笔记及相对配图自动进入静态正文、目录和检索索引');
+const index = data('dist/library.json');
+assert.equal(index.length, 1);
+assert.equal(index[0].url, notes[0].url);
+assert.equal(index[0].filename, '串口抓包');
+assert.deepEqual(data('.cache/guides.json'), []);
+for (const path of ['topics/', 'topics/ethercat/', 'topics/freertos/', 'topics/firmware/']) {
+  const redirect = readFileSync(isolated('dist/' + path + 'index.html'), 'utf8');
+  assert.ok(redirect.includes('content="0;url=/notes/"') && redirect.includes('href="/notes/"'));
+}
+passed('无导读时只展示真实目录，旧专题书签都可返回笔记库');
 assert.equal(Object.keys(data('dist/legacy.json')).length,1);
 assert.ok(!existsSync(isolated('dist/media/' + fingerprint(hidden) + '.png')));
 for (const file of collectFiles(isolated('dist'))) {

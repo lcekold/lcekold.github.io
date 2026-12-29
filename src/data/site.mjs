@@ -1,3 +1,5 @@
+import {browseUrl} from '../components/library/catalog.mjs';
+
 export const origin = 'https://lcekold.github.io';
 export const bioLines = ['我在这里记录固件开发、实时系统', '和工业通信中的问题与解法。'];
 export const profile = {
@@ -7,72 +9,18 @@ export const profile = {
   github: 'https://github.com/lcekold',
 };
 
-export const topics = [
-  {
-    "slug": "ethercat",
-    "title": "EtherCAT",
-    "label": "工业通信",
-    "summary": "先读懂主从站怎样通信，再用抓包和诊断记录寻找故障。最后，回到线缆断开时的那条路径。",
-    "art": "net",
-    "steps": [
-      "入门",
-      "抓包",
-      "排障",
-      "冗余"
-    ],
-    "notes": [
-      "ethercat-intro",
-      "ethercat-wireshark",
-      "ethercat-diagnosis",
-      "ethercat-redundancy"
-    ]
-  },
-  {
-    "slug": "freertos",
-    "title": "FreeRTOS",
-    "label": "实时系统",
-    "summary": "从创建第一个任务开始，沿着队列、资源共享和互斥量理解调度。",
-    "art": "pulse",
-    "steps": [
-      "创建任务",
-      "传递消息",
-      "共享资源"
-    ],
-    "notes": [
-      "freertos-task",
-      "freertos-queue",
-      "freertos-mutex"
-    ]
-  },
-  {
-    "slug": "firmware",
-    "title": "固件与存储",
-    "label": "嵌入式软件",
-    "summary": "从函数栈和存储区开始，看看应用如何在单片机上启动和升级。",
-    "art": "chip",
-    "steps": [
-      "内存",
-      "启动"
-    ],
-    "notes": [
-      "c-stack",
-      "bootloader-app"
-    ]
-  }
-];
-
 export const directions = [
   {icon: 'globe', title: '工业通信', links: [
-    ['EtherCAT', '/topics/ethercat/'], ['CAN', '/notes/can-transceiver/'],
+    ['EtherCAT', browseUrl('工控/EtherCAT')], ['CAN', '/notes/can-transceiver/'],
     ['MQTT', '/notes/mqtt-publish-subscribe/'],
   ]},
   {icon: 'terminal', title: '实时系统', links: [
-    ['FreeRTOS', '/topics/freertos/'], ['Linux', '/notes/linux-realtime/'],
+    ['FreeRTOS', browseUrl('嵌入式与硬件/FreeRTOS')], ['Linux', browseUrl('Linux')],
     ['任务队列', '/notes/freertos-queue/'],
   ]},
   {icon: 'chip', title: '固件开发', links: [
-    ['Bootloader', '/notes/bootloader-app/'], ['C 语言', '/notes/c-stack/'],
-    ['存储', '/topics/firmware/'],
+    ['Bootloader', browseUrl('嵌入式与硬件/Bootloader与固件升级')], ['C 语言', browseUrl('编程语言/C')],
+    ['STM32', browseUrl('嵌入式与硬件/STM32')],
   ]},
 ];
 

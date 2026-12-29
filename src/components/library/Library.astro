@@ -2,12 +2,23 @@
 import Base from '../../layouts/Base.astro';
 import Icon from '../Icon.astro';
 import Directory from './Directory.astro';
+import Guide from './Guide.astro';
 import NoteList from './NoteList.astro';
-import { browseUrl } from './catalog.mjs';
+import {browseUrl} from './catalog.mjs';
+import {indexUrl} from '../../lib/site.mjs';
 
-const { root, current, page, pageCount, notes } = Astro.props;
+const {root, current, page, pageCount, notes} = Astro.props;
 const locationTitle = current.path ? current.path.split('/').join(' / ') : '全部笔记';
 const title = (current.path ? locationTitle + ' · ' : '') + '笔记库' + (page > 1 ? ' · 第 ' + page + ' 页' : '');
+const crumbs = [];
+if (current.path) {
+    crumbs.push({name: '全部笔记', url: browseUrl()});
+    let parent = '';
+    for (const name of current.path.split('/').slice(0, -1)) {
+        parent = parent ? parent + '/' + name : name;
+        crumbs.push({name, url: browseUrl(parent)});
+    }
+}
 const windowStart = Math.max(1, Math.min(page - 1, pageCount - 2));
 const pageLinks = [];
 for (let n = 1; n <= pageCount; n++) {
@@ -19,213 +30,382 @@ for (let n = 1; n <= pageCount; n++) {
 }
 ---
 <Base title={title} active="notes" description={locationTitle + '，按目录浏览嵌入式开发与计算机技术笔记。'}>
-    <div class="wrap library">
+    <div class="wrap library" data-scope={current.path} data-index={indexUrl}>
+        <input class="picker" id="picker" type="checkbox" aria-controls="library-dirs" />
         <header>
             <h1>笔记库</h1>
-            <p>按目录浏览，或搜索协议、函数与故障现象。</p>
-        </header>
-        <div class="columns">
-            <input class="picker" id="picker" type="checkbox" aria-controls="library-dirs" />
             <label for="picker">
-                <Icon name="sliders" />
+                <Icon name="folder" size={17} />
                 <span class="closed">切换目录</span>
                 <span class="opened">收起目录</span>
+                <Icon name="angle" size={14} />
             </label>
-            <nav aria-label="笔记目录" id="library-dirs">
-                <h2>按目录浏览</h2>
+        </header>
+        <div class="tools">
+            <form action="/search/" role="search" aria-label="筛选笔记" id="filter-form" hidden>
+                <Icon name="find" size={19} />
+                <input type="text" id="note-filter" name="q" spellcheck="false" autocomplete="off" autocapitalize="off"
+                    aria-label={current.path ? '筛选当前目录与子目录的标题、文件名、目录或工程问题' : '筛选全部笔记的标题、文件名、目录或工程问题'}
+                    placeholder={current.path ? '筛选本目录及子目录' : '筛选标题、文件名或问题'} maxlength="160" />
+                <button class="clear" id="filter-clear" type="button" aria-label="清空筛选" hidden><Icon name="close" /></button>
+                <button class="full-search" type="submit" title="搜索全站正文">搜全文<Icon name="next" size={15} /></button>
+            </form>
+            <noscript><a class="jump" href="#note-list">跳至笔记列表<Icon name="list" /></a></noscript>
+        </div>
+        <nav aria-label="笔记目录" id="library-dirs">
+            <div class="dir-tools">
+                <h2>笔记目录</h2>
+                <button id="dir-toggle" type="button" aria-label="查找目录" aria-controls="dir-search"
+                        aria-expanded="false" title="查找目录" hidden><Icon name="find" size={17} /></button>
+                <div id="dir-search" hidden>
+                    <input type="text" inputmode="search" id="dir-input" maxlength="120" aria-label="按名称筛选目录" placeholder="输入目录名" autocomplete="off" />
+                    <button id="dir-close" type="button" aria-label="结束查找目录"><Icon name="close" size={16} /></button>
+                </div>
+            </div>
+            <div id="dir-tree">
                 <a class="root" href="/notes/" aria-current={current.path ? undefined : 'page'}>
                     <Icon name="book" size={17} />全部笔记
                     <small>{root.count}</small>
                 </a>
                 <Directory folders={root.children} selected={current.path} />
-            </nav>
-            <section aria-labelledby="selection">
+                <p id="dir-empty" role="status" hidden>没有匹配的目录</p>
+            </div>
+        </nav>
+        <div class="listing">
+            {current.path && (
+                <nav class="crumbs" aria-label="当前目录">
+                    {crumbs.map(
+                        /******************************************************************************
+                        - brief     : 展示可返回任一上级目录的链接
+                        - param     : [in] crumb - 上级目录名与路径
+                        - Return    : 目录链接和分隔符
+                        - Note      : None
+                         ******************************************************************************/
+                        (crumb) => <><a href={crumb.url}>{crumb.name}</a><Icon name="angle" size={13} /></>
+                    )}
+                    <strong aria-current="page">{current.name}</strong>
+                </nav>
+            )}
+            <div id="filter-loading" hidden>
+                <span>正在筛选…</span>
+                <a class="jump" href={browseUrl(current.path, page)}>返回笔记列表</a>
+            </div>
+            <div id="browse-view">
+                {page === 1 && <Guide path={current.path} />}
+                <section aria-labelledby="selection" id="note-list" tabindex="-1">
+                    <div class="headline">
+                        <h2 id="selection">{current.path ? '目录笔记' : '全部笔记'}<small>{current.count} 篇</small></h2>
+                        {pageCount > 1 && (
+                            <div class="jump-page" data-first={browseUrl(current.path)} data-second={browseUrl(current.path, 2)}>
+                                <span>第 {page} / {pageCount} 页</span>
+                                <Icon name="angle" size={14} />
+                                <select id="page-jump" aria-label="跳转到指定页" data-page={page} data-count={pageCount} hidden />
+                            </div>
+                        )}
+                    </div>
+                    <NoteList notes={notes} scope={current.path} />
+                    {!notes.length && <p>暂时没有公开笔记。</p>}
+                    {pageCount > 1 && (
+                        <nav class="pagination" aria-label="笔记分页">
+                            {page > 1 &&
+                                <a href={browseUrl(current.path, page - 1)} rel="prev" aria-label="上一页">
+                                    <Icon name="back" /><span>上一页</span>
+                                </a>}
+                            <div>
+                                {pageLinks.map(
+                                    /******************************************************************************
+                                    - brief     : 组合首页、末页和当前页附近的链接
+                                    - param     : [in] n - 页码，零代表间隔
+                                    - Return    : 页码链接或省略号
+                                    - Note      : None
+                                     ******************************************************************************/
+                                    (n) => n
+                                        ? <a href={browseUrl(current.path, n)} aria-label={'第 ' + n + ' 页'}
+                                             aria-current={page === n ? 'page' : undefined}>{n}</a>
+                                        : <span aria-hidden="true">…</span>
+                                )}
+                            </div>
+                            <div class="jump-page footer-jump">
+                                <span>第 {page} / {pageCount} 页</span>
+                                <Icon name="angle" size={14} />
+                                <select id="footer-jump" aria-label="在页尾跳转到指定页" hidden />
+                            </div>
+                            {page < pageCount &&
+                                <a href={browseUrl(current.path, page + 1)} rel="next" aria-label="下一页">
+                                    <span>下一页</span><Icon name="next" />
+                                </a>}
+                        </nav>
+                    )}
+                </section>
+            </div>
+            <section id="filtered-view" aria-labelledby="filter-status" hidden>
                 <div class="headline">
-                    <h2 id="selection">{current.name}<small>{current.count} 篇</small></h2>
-                    <a href="/search/"><Icon name="find" />搜索笔记</a>
+                    <h2 id="filter-status" aria-live="polite" aria-atomic="true"></h2>
+                    {current.path && <a id="widen-search" class="jump" href="/notes/">在全部笔记中查找</a>}
                 </div>
-                <NoteList notes={notes} />
-                {!notes.length && <p>暂时没有公开笔记。</p>}
-                {pageCount > 1 &&
-                    <nav class="pagination" aria-label="笔记分页">
-                        {page > 1 &&
-                            <a href={browseUrl(current.path, page - 1)} rel="prev" aria-label="上一页">
-                                <Icon name="back" /><span>上一页</span>
-                            </a>}
-                        <div>
-                            {pageLinks.map(
-                                /******************************************************************************
-                                - brief     : 显示笔记页码链接或连续省略的页码标记
-                                - param     : [in] n - 页码，从 1 开始，0 表示省略号
-                                - Return    : 当前目录的分页链接或省略号
-                                - Note      : None
-                                 ******************************************************************************/
-                                (n) => n
-                                    ? <a href={browseUrl(current.path, n)} aria-label={'第 ' + n + ' 页'}
-                                         aria-current={page === n ? 'page' : undefined}>{n}</a>
-                                    : <span aria-hidden="true">…</span>
-                            )}
-                        </div>
-                        <span class="page-status">第 {page} / {pageCount} 页</span>
-                        {page < pageCount &&
-                            <a href={browseUrl(current.path, page + 1)} rel="next" aria-label="下一页">
-                                <span>下一页</span><Icon name="next" />
-                            </a>}
-                    </nav>}
+                <div id="matched-questions" aria-label="工程问题直达" role="group" hidden></div>
+                <div id="filter-results"></div>
+                <div class="empty" id="filter-empty" hidden>
+                    <p>可以换个标题关键词，或搜索笔记正文。</p>
+                    <button type="button" class="btn" id="filter-reset">清空筛选</button>
+                    <a class="btn primary" href="/search/" id="filter-full">搜索全文</a>
+                </div>
+                <div class="empty" id="filter-error" hidden>
+                    <p>标题索引加载失败，仍可按目录浏览。</p>
+                    <button type="button" class="btn" id="filter-retry">重新加载</button>
+                </div>
+                <nav class="pagination" id="filter-pages" aria-label="筛选结果分页" hidden>
+                    <a id="filter-prev" rel="prev"><Icon name="back" />上一页</a>
+                    <div class="jump-page">
+                        <span id="filter-position"></span><Icon name="angle" size={14} />
+                        <select id="filter-jump" aria-label="跳转到筛选结果指定页" hidden />
+                    </div>
+                    <a id="filter-next" rel="next">下一页<Icon name="next" /></a>
+                </nav>
             </section>
+            <template id="matched-question">
+                <a class="answer">
+                    <span class="source"><Icon name="question" size={16} /><span data-source></span> · 直达小节</span>
+                    <strong data-prompt></strong>
+                    <Icon name="diagonal" size={17} />
+                </a>
+            </template>
+            <template id="library-item"><NoteList notes={[{url:'/notes/', placeholder: true}]} scope={current.path} /></template>
         </div>
     </div>
+    <script is:inline>
+        /* 筛选书签在首帧即显示加载提示，慢速网络下保留可直接打开的静态列表。 */
+        if (new URLSearchParams(location.search).get('filter')?.trim()) {
+            document.getElementById('browse-view').hidden = true;
+            document.getElementById('filter-loading').hidden = false;
+        }
+    </script>
 </Base>
 
-<script>
-    const picker = document.querySelector<HTMLInputElement>('#picker')!;
-    const folders = document.querySelectorAll<HTMLDetailsElement>('#library-dirs details');
-    const saved = history.state?.library;
-
-    /* 浏览器未保留旧页面时，先复原折叠区域的高度，再恢复滚动位置。 */
-    if (saved) {
-        picker.checked = saved.checked;
-        for (const [index, folder] of folders.entries()) {
-            folder.open = saved.expanded.includes(index);
-        }
-        scrollTo({ top: saved.y, behavior: 'instant' });
-    }
-
-    /******************************************************************************
-    - brief     : 在当前历史条目中记录目录状态，供从文章返回时复原
-    - param     : None
-    - Return    : None
-    - Note      : 浏览器保留的页面无需重新渲染
-     ******************************************************************************/
-    function rememberDirectory() {
-        const expanded = [];
-        for (const [index, folder] of folders.entries()) {
-            if (folder.open) expanded.push(index);
-        }
-        const library = { expanded, checked: picker.checked, y: scrollY };
-        history.replaceState({ ...history.state, library }, '');
-    }
-    window.addEventListener('pagehide', rememberDirectory);
-</script>
+<script src="./library.mjs"></script>
 
 <style>
-    .library { padding-block: 42px 54px; min-height: 570px; }
-    header { margin-bottom: 29px; }
-    h1 { font-size: 37px; line-height: 1.3; margin: 0; }
-    p { margin: 12px 0 0; font-size: 16px; color: var(--muted); line-height: 1.8; }
-    .columns {
+    .library {
+        padding-block: 36px 54px;
         display: grid;
-        grid-template-columns: minmax(222px, 24%) minmax(0, 1fr);
+        grid-template-areas: "title tools" "dirs listing";
+        grid-template-columns: minmax(224px, 25%) minmax(0, 1fr);
         align-items: start;
-        gap: 5%;
+        gap: 26px 4%;
+        min-height: 570px;
     }
-    .picker, label, .opened, .page-status { display: none; }
-    #library-dirs { padding-right: 18px; border-right: 1px solid var(--line); }
-    #library-dirs h2 {
-        font-size: 13px;
-        margin: 0;
-        color: var(--muted);
-        letter-spacing: .08em;
-        padding: 6px 9px 14px;
-    }
-    .root {
+    header { grid-area: title; }
+    h1 { font-size: 36px; line-height: 48px; letter-spacing: -.02em; }
+    .picker, label, .opened { display: none; }
+    .tools { grid-area: tools; min-height: 48px; }
+    #filter-form, #dir-search {
         display: flex;
         align-items: center;
-        margin-bottom: 2px;
-        min-height: 44px;
-        padding: 7px 9px;
-        font-size: 15px;
+        background: var(--panel);
         color: var(--muted);
-        gap: 9px;
-        border-radius: 6px;
-        text-decoration: none;
+        border: 1px solid var(--border);
+        border-radius: 9px;
     }
+    #filter-form { padding-left: 15px; box-shadow: 0 2px 5px var(--shadow); }
+    #filter-form:focus-within, #dir-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--tint); }
+    input:not(.picker) {
+        font-size: 16px;
+        padding: 0 10px;
+        border: none;
+        background: none;
+        outline: none;
+        color: var(--ink);
+        flex: 1;
+        min-width: 0;
+    }
+    #note-filter { height: 46px; }
+    input::placeholder { color: var(--muted); opacity: 1; font-size: 15px; }
+    button { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+    button:hover, .root:hover, .pagination a:hover { background: var(--tint); color: var(--blue); }
+    button:focus-visible, #dir-tree :global(:focus-visible) { outline-offset: -3px; }
+    .full-search {
+        position: relative;
+        color: var(--blue);
+        min-width: 88px;
+        border-radius: 0 8px 8px 0;
+        font-size: 14px;
+        gap: 6px;
+    }
+    .full-search::before { content: ""; height: 21px; position: absolute; left: 0; border-left: 1px solid var(--line); }
+    .clear { border-radius: 50%; flex-shrink: 0; }
+    #library-dirs {
+        grid-area: dirs;
+        padding-right: 16px;
+        border-right: 1px solid var(--line);
+        position: sticky;
+        top: calc(var(--header-height) + 14px);
+        min-height: 0;
+        max-height: calc(100dvh - var(--header-height) - 36px);
+        display: flex;
+        flex-direction: column;
+    }
+    .dir-tools, .root {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 0 9px;
+        color: var(--muted);
+        min-height: 46px;
+    }
+    .dir-tools { padding-right: 0; gap: 0; }
+    .dir-tools h2 { font-size: 14px; letter-spacing: .06em; font-weight: 600; }
+    .dir-tools button { margin-left: auto; border-radius: 6px; }
+    .dir-tools:has(#dir-search:not([hidden])) h2 { display: none; }
+    #dir-search { flex: 1; min-width: 0; height: 43px; margin: 0 0 0 -9px; }
+    #dir-search input { height: 100%; }
+    #dir-close { margin-right: 2px; height: 40px; }
+    #dir-tree { overflow: auto; scrollbar-width: thin; padding-right: 2px; }
+    .root { border-radius: 6px; margin-bottom: 2px; font-size: 15px; }
     .root small { margin-left: auto; font: 12px var(--mono); }
-    .root:hover, .pagination a:hover { background: var(--panel); color: var(--blue); }
     .root[aria-current], .pagination a[aria-current] {
         font-weight: 650;
         color: var(--blue);
-        background: var(--soft);
+        background: var(--tint);
     }
-    .headline, .pagination {
+    .listing { grid-area: listing; min-width: 0; }
+    .crumbs {
         display: flex;
         align-items: center;
-        gap: 12px;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+        line-height: 1.55;
+        font-size: 14px;
+        color: var(--muted);
+        margin: -6px 0 12px;
+        overflow-wrap: anywhere;
+    }
+    .crumbs strong { font-weight: 650; color: var(--ink); font-size: 17px; }
+    .crumbs a { display: inline-flex; align-items: center; min-height: 38px; }
+    .crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
+    #note-list:focus { outline: none; }
+    #filter-loading, .headline, .pagination {
+        display: flex;
+        align-items: center;
+        gap: 8px 12px;
         justify-content: space-between;
         flex-wrap: wrap;
     }
-    .headline { margin-bottom: 6px; }
-    .headline h2 {
-        margin: 0;
-        font-size: 23px;
-        line-height: 1.45;
-        overflow-wrap: anywhere;
-    }
+    .headline { min-height: 48px; border-bottom: 1px solid var(--line); }
+    .headline h2 { font-size: 21px; line-height: 1.45; }
     .headline small {
         color: var(--muted);
-        margin-left: 12px;
+        margin-left: 11px;
         font-size: 13px;
         font-weight: 400;
         white-space: nowrap;
     }
-    .headline a, .pagination a {
+    p { margin-top: 12px; font-size: 15px; color: var(--muted); line-height: 1.8; }
+    .answer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 5px 12px;
+        margin-top: 12px;
+        padding: 13px 16px;
+        background: var(--panel);
+        border-radius: 9px;
+        border: 1px solid var(--line);
+    }
+    .answer .source { display: flex; align-items: center; gap: 6px; color: var(--blue); font-size: 13px; }
+    .answer strong { grid-area: 2 / 1; line-height: 1.55; overflow-wrap: anywhere; }
+    .answer > :global(svg) { grid-area: 1 / 2 / 3; align-self: center; color: var(--blue); }
+    .answer:hover { border-color: var(--blue); }
+    .answer :global(mark) { color: var(--blue); background: var(--tint); border-radius: 2px; }
+    .empty { text-align: center; padding: 28px 0; }
+    .empty p { margin-bottom: 14px; }
+    .empty .btn { width: auto; margin: 5px; }
+    .jump-page {
+        color: var(--muted);
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        min-width: 92px;
+        gap: 7px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .jump-page :global(svg) { transform: rotate(90deg); }
+    .jump-page:has(select[hidden]) :global(svg) { visibility: hidden; }
+    .jump-page:has(select:not([hidden])):hover { color: var(--blue); }
+    .jump-page:focus-within { outline: 3px solid var(--blue); border-radius: 6px; }
+    .jump-page select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+    .pagination { margin-top: 18px; color: var(--muted); font-size: 14px; }
+    .pagination > div { margin-inline: auto; }
+    .pagination div:not(.jump-page) { display: flex; align-items: center; gap: 4px; }
+    .pagination a {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 44px;
-        color: var(--blue);
-        text-decoration: none;
-        font-size: 14px;
         gap: 7px;
+        min-height: 44px;
+        min-width: 38px;
+        padding: 0 8px;
+        border-radius: 6px;
+        color: var(--blue);
     }
-    .headline a:hover { text-decoration: underline; text-underline-offset: 4px; }
-    .pagination { margin-top: 18px; color: var(--muted); font-size: 14px; }
-    .pagination div { display: flex; align-items: center; gap: 4px; margin-inline: auto; }
-    .pagination a { min-width: 38px; padding: 0 8px; border-radius: 6px; }
     .pagination div a { color: var(--muted); }
+    .footer-jump { display: none; }
     @media (max-width: 940px), (pointer: coarse) {
-        .pagination div { display: none; }
-        .page-status { display: inline; margin-inline: auto; }
+        .pagination div:not(.jump-page) { display: none; }
+        .footer-jump { display: inline-flex; }
         .pagination a { min-width: 44px; }
+        .crumbs a { min-height: 44px; }
     }
     @media (max-width: 760px) {
-        .library { padding-block: 24px 34px; }
-        header { margin-bottom: 18px; }
-        h1 { font-size: 32px; }
-        p { margin-top: 10px; font-size: 15px; }
-        .columns { display: block; position: relative; }
-        .picker {
-            display: block;
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            opacity: 0;
+        .library {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            position: relative;
+            gap: 16px;
+            padding-block: 18px 34px;
         }
+        header { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+        h1 { font-size: 30px; line-height: 44px; }
+        .picker { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; }
         label {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             min-height: 44px;
             color: var(--blue);
             font-size: 14px;
             cursor: pointer;
         }
-        .picker:focus-visible + label { outline: 2px solid var(--blue); outline-offset: 3px; }
-        .picker:checked + label .closed, .picker:not(:checked) ~ #library-dirs { display: none; }
-        .picker:checked + label .opened { display: inline; }
+        label :global(svg:last-child) { transform: rotate(90deg); }
+        .picker:focus-visible + header label { outline: 2px solid var(--blue); outline-offset: 3px; }
+        .picker:checked + header .closed, .picker:not(:checked) ~ #library-dirs { display: none; }
+        .picker:checked + header .opened { display: inline; }
+        .picker:checked + header :global(svg:last-child) { transform: rotate(-90deg); }
         #library-dirs {
-            background: var(--panel);
+            position: static;
+            max-height: min(54dvh, 510px);
             border: 1px solid var(--line);
             border-radius: 10px;
-            padding: 12px 8px;
-            margin-block: 4px 18px;
+            background: var(--panel);
+            padding: 0 8px 9px;
+            margin-top: -8px;
         }
-        .headline { min-height: 44px; padding-block: 6px; border-bottom: 1px solid var(--line); }
-        .headline a { position: absolute; top: 0; right: 0; }
-        .headline h2 { font-size: 20px; }
+        #filter-form { padding-left: 11px; }
+        .full-search { min-width: 76px; gap: 4px; }
+        input::placeholder { font-size: 14px; }
+        .crumbs { margin-block: -6px 8px; gap: 0 5px; }
+        .crumbs strong { font-size: 16px; }
+        .headline { padding-block: 2px; }
+        .headline h2 { font-size: 19px; }
         .pagination { gap: 4px; }
+        .pagination a { padding-inline: 5px; }
     }
     @media (max-width: 370px) {
-        .pagination a span { display: none; }
+        .pagination a span, .full-search :global(svg) { display: none; }
+        .full-search { min-width: 62px; }
+        .clear { width: 38px; }
     }
 </style>

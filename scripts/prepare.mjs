@@ -2,7 +2,10 @@ import {existsSync, lstatSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {catalogFiles, collectFiles} from '../src/lib/catalog.mjs';
-import {pendingMedia} from '../src/lib/policy.mjs';
+import {fingerprint, pendingMedia} from '../src/lib/policy.mjs';
+import {guidePlans} from '../src/data/guides.mjs';
+import {buildGuides, guideFor} from '../src/lib/guides.mjs';
+import {libraryIndex} from '../src/components/library/filter.mjs';
 import {publishIndexes} from '../src/lib/feeds.mjs';
 import {renderMarkdown} from '../src/lib/markdown/index.mjs';
 import {
@@ -46,7 +49,7 @@ function save(file, value) {
 - param     : [in] item - 公开笔记元数据
               [in] body - 本次读取的正文
               [in,out] context - 构建清单、资源及问题记录
-- Return    : None
+- Return    : 当前文章经过渲染的章节数组
 - Note      : 未通过检查的链接只保留可读文字，站内断链与缺图会阻止打包。
  ******************************************************************************/
 function prepareArticle({item, body}, context) {
@@ -132,6 +135,7 @@ function prepareArticle({item, body}, context) {
   }
   const content = renderMarkdown(body, {source, issue, resolveLink, resolveImage, renderDiagram});
   save('.cache/content/' + slug + '.json', content);
+  return content.headings;
 }
 
 resetOutput();
@@ -143,12 +147,19 @@ const images = await indexImages(files);
 const context = {catalog, files, images, issues: [], used: new Set(), remote: Object.create(null)};
 const projects = {};
 const notes = [];
+const headings = new Map();
 for (const entry of catalog.entries) {
   const {item} = entry;
+  const sections = prepareArticle(entry, context);
   if (item.source.startsWith('projects/')) projects[item.slug] = item;
-  else notes.push({...item, order: notes.length});
-  prepareArticle(entry, context);
+  else {
+    notes.push({...item, order: notes.length});
+    headings.set(item.slug, sections);
+  }
 }
+const guides = buildGuides(guidePlans, notes, headings);
+for (const note of notes) note.guide = guideFor(note.directory, guides);
+const index = libraryIndex(notes, guides);
 
 const gallery = [];
 for (const file of featuredImages) {
@@ -170,7 +181,11 @@ if (errors) throw new Error('修复本地资源后再构建，详见 reports/con
 for (const source of context.used) await outputImage(images.get(source));
 save('.cache/notes.json', notes);
 save('.cache/projects.json', projects);
-save('.cache/counts.json', {projects: Object.keys(projects).length, notes: notes.length});
+save('.cache/guides.json', guides);
+save('.cache/public/library.json', index);
+save('.cache/counts.json', {
+  projects: Object.keys(projects).length, notes: notes.length, indexVersion: fingerprint(JSON.stringify(index)),
+});
 save('.cache/gallery.json', gallery);
 save('.cache/public/legacy.json', Object.fromEntries(catalog.legacy));
 publishIndexes(notes, Object.values(projects));

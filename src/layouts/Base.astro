@@ -10,9 +10,9 @@ const projects = await getProjects();
 const pageTitle = title ? title + ' · 朝花夕拾' : '朝花夕拾 · lcekold 的嵌入式软件笔记';
 const canonical = new URL(Astro.url.pathname, origin);
 const nav = [
-  ['home', '/', '首页'], ['notes', '/notes/', '笔记库'], ['topics', '/topics/', '技术专题'],
+  ['home', '/', '首页'], ['notes', '/notes/', '笔记库'],
 ];
-if (projects.length) nav.push(['projects', '/projects/', '项目']);
+if (projects.length) nav.push(['projects', '/projects/', '项目经历']);
 nav.push(['about', '/about/', '关于我']);
 ---
 <!doctype html>
@@ -61,7 +61,7 @@ nav.push(['about', '/about/', '关于我']);
  ******************************************************************************/
               ([key, url, label]) => (
                 <a href={url} aria-current={active === key ? 'page' : undefined}>
-                  {key === 'topics' ? <><span class="wide-label">技术</span>专题</> : label}
+                  {label}
                 </a>
               )
             )}

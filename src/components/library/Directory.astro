@@ -22,7 +22,7 @@ const icons = new Map([
             const expandable = folder.children.length > 0;
             return (
                 <li>
-                    <a href={folder.url} class:list={{ expandable, ancestor: isParent }}
+                    <a href={folder.url} data-path={folder.path} class:list={{ expandable, ancestor: isParent }}
                        aria-current={isCurrent ? 'page' : undefined}>
                         {!nested && <Icon name={icons.get(folder.name) || 'folder'} size={17} />}
                         <span>{folder.name}</span>

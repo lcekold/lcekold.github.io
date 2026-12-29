@@ -1,9 +1,12 @@
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
 import {gzipSync} from 'node:zlib';
 import {parseHTML, DOMParser} from 'linkedom';
 import {collectFiles} from '../src/lib/files.mjs';
 import {containsCredential, pendingMedia} from '../src/lib/policy.mjs';
 import {origin} from '../src/data/site.mjs';
+import {browseUrl, directoryUrls, topicRedirects} from '../src/components/library/catalog.mjs';
+import {libraryIndex} from '../src/components/library/filter.mjs';
 
 const files = collectFiles('dist');
 const failures = [];
@@ -14,14 +17,31 @@ const migration = JSON.parse(readFileSync('reports/migration.json', 'utf8'));
 const legacy = JSON.parse(readFileSync('dist/legacy.json', 'utf8'));
 const counts = JSON.parse(readFileSync('.cache/counts.json', 'utf8'));
 const notes = JSON.parse(readFileSync('.cache/notes.json', 'utf8'));
+const directories = directoryUrls(notes);
+const redirects = topicRedirects(notes);
+const bookmarks = ['/topics/', '/topics/ethercat/', '/topics/freertos/', '/topics/firmware/'];
+const hostname = new URL(origin).hostname;
+const guides = new Map();
+const noteUrls = new Set();
+const questionUrls = new Set();
+for (const note of notes) noteUrls.add(note.url);
+for (const guide of JSON.parse(readFileSync('.cache/guides.json', 'utf8'))) {
+  if (!guide.url || directories.get(guide.directory) !== guide.url || guides.has(guide.url)) {
+    failures.push('学习路线目录不存在或重复');
+  }
+  guides.set(guide.url, guide);
+  for (const question of guide.questions) questionUrls.add(question.url);
+}
 const media = new Set();
-const allowedTopFiles = new Set(['index.html', '404.html', 'sitemap.xml', 'rss.xml', 'legacy.json', 'robots.txt']);
+const allowedFiles = new Set(['index.html', '404.html', 'sitemap.xml', 'rss.xml', 'legacy.json', 'library.json', 'robots.txt']);
+for (const path of bookmarks) allowedFiles.add(diskPath(path).slice(5));
 const indexFiles = new Set([
   'pagefind.js', 'pagefind-entry.json', 'pagefind-worker.js', 'wasm.unknown.pagefind',
   'pagefind-highlight.js', 'pagefind-ui.js', 'pagefind-ui.css',
   'pagefind-modular-ui.js', 'pagefind-modular-ui.css', 'pagefind-component-ui.js', 'pagefind-component-ui.css',
 ]);
 const samples = new Set(['/', '/notes/', '/notes/ethercat-redundancy/', '/notes/freertos-mutex/', '/notes/bootloader-app/']);
+samples.add(browseUrl('工控/EtherCAT'));
 const urls = new Set();
 let links = 0;
 let articles = 0;
@@ -52,6 +72,10 @@ function checkLink(ref, from, attribute) {
     target = new URL(ref, origin + from);
   } catch {
     failures.push('非法网址 ' + from);
+    return;
+  }
+  if (target.hostname === hostname && (target.pathname === '/topics' || target.pathname.startsWith('/topics/'))) {
+    failures.push('站内链接仍指向旧专题 ' + from);
     return;
   }
   if (target.origin !== origin) {
@@ -113,6 +137,86 @@ function measure(document, path, html) {
 }
 
 /******************************************************************************
+- brief     : 核对旧书签的无脚本跳转、手动入口和规范网址是否指向同一份笔记目录。
+- param     : [in] document - 旧地址的静态页面
+              [in] path - 旧书签的站内路径
+              [in] canonical - 页面声明的规范网址
+- Return    : None
+- Note      : 跳转页不得参与索引，也不能占用目标页面的规范网址。
+ ******************************************************************************/
+function verifyRedirect(document, path, canonical) {
+  const target = redirects.get(path);
+  const refresh = document.querySelectorAll('meta[http-equiv="refresh" i]');
+  const anchors = document.querySelectorAll('a');
+  const robots = document.querySelectorAll('meta[name="robots"]');
+  if (!target || canonical !== origin + target
+    || robots.length !== 1 || robots[0].getAttribute('content') !== 'noindex,follow'
+    || refresh.length !== 1 || refresh[0].getAttribute('content') !== '0;url=' + target
+    || anchors.length !== 1 || anchors[0].getAttribute('href') !== target || !anchors[0].textContent.trim()
+    || document.querySelector('script, base, [data-pagefind-body]')) {
+    failures.push('旧专题跳转页不符合要求 ' + path);
+  }
+}
+
+/******************************************************************************
+- brief     : 按公开清单核对学习步骤与工程问题的数量、顺序及目标文章。
+- param     : [in] block - 目录首页的导读区域
+              [in] kind - step 表示学习步骤，question 表示工程问题
+              [in] entries - 预期的有序链接清单
+              [in] path - 目录首页路径
+- Return    : None
+- Note      : 工程问题必须直达小节，目标锚点由全站链接检查统一验证。
+ ******************************************************************************/
+function verifyGuideLinks(block, kind, entries, path) {
+  const anchors = block.querySelectorAll('a[data-' + kind + ']');
+  if (anchors.length !== entries.length) {
+    failures.push('导读链接数量与清单不符 ' + path);
+    return;
+  }
+  for (const [index, entry] of entries.entries()) {
+    const [article, fragment] = entry.url.split('#');
+    if (!noteUrls.has(article) || anchors[index].getAttribute('href') !== entry.url
+      || (kind === 'question' && !fragment)) {
+      failures.push('导读链接未指向指定的公开笔记或章节 ' + path);
+    }
+  }
+}
+
+/******************************************************************************
+- brief     : 检查笔记库首页是否列出全部学习入口，并核对对应目录首页的导读。
+- param     : [in] document - 页面 DOM
+              [in] path - 当前页面的站内路径
+- Return    : None
+- Note      : 上级目录的汇总推荐不要求列出全部步骤。
+ ******************************************************************************/
+function verifyGuide(document, path) {
+  if (path !== '/notes/' && !path.startsWith('/notes/browse/')) return;
+  const guide = guides.get(path);
+  if (!guide) {
+    const seen = new Set();
+    for (const link of document.querySelectorAll('a[data-route]')) {
+      const url = link.getAttribute('href');
+      if (!guides.has(url) || seen.has(url)) failures.push('学习入口重复或无效 ' + path);
+      seen.add(url);
+    }
+    if (path === '/notes/' && seen.size !== guides.size) failures.push('笔记库首页缺少学习入口');
+    for (const link of document.querySelectorAll('a[data-question]')) {
+      if (!questionUrls.has(link.getAttribute('href'))) failures.push('推荐问题没有指向已收录的小节 ' + path);
+    }
+    return;
+  }
+  const blocks = document.querySelectorAll('[data-guide]');
+  if (blocks.length !== 1) {
+    failures.push('目录首页缺少导读或重复展示导读 ' + path);
+    return;
+  }
+  const steps = [];
+  for (const route of guide.routes) steps.push(...route.steps);
+  verifyGuideLinks(blocks[0], 'step', steps, path);
+  verifyGuideLinks(blocks[0], 'question', guide.questions, path);
+}
+
+/******************************************************************************
 - brief     : 检查每页语言、规范地址、结构、正文风险和链接。
 - param     : [in] file - 生成目录中的 HTML 路径
 - Return    : None
@@ -122,15 +226,23 @@ function verifyPage(file) {
   const html = readFileSync(file, 'utf8');
   const {document} = parseHTML(html);
   const path = file.slice(4).replace(/index\.html$/u, '');
-  const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
+  const canonicals = document.querySelectorAll('link[rel="canonical"]');
+  const canonical = canonicals[0]?.getAttribute('href');
   if (document.querySelector('html')?.getAttribute('lang') !== 'zh-CN' || !document.title || !document.querySelector('meta[name="description"]')?.getAttribute('content')) {
     failures.push('页面元数据不完整 ' + path);
   }
   if (document.querySelectorAll('h1').length !== 1 || document.querySelectorAll('main').length !== 1) failures.push('主标题或正文数量不正确 ' + path);
-  if (!canonical || (path !== '/404.html' && canonical !== origin + path) || urls.has(canonical)) {
-    failures.push('规范网址重复或错误 ' + path);
+  if (canonicals.length !== 1) failures.push('规范网址数量不正确 ' + path);
+  if (path.startsWith('/topics/')) {
+    verifyRedirect(document, path, canonical);
+  } else {
+    if (!canonical || (path !== '/404.html' && canonical !== origin + path) || urls.has(canonical)) {
+      failures.push('规范网址重复或错误 ' + path);
+    }
+    urls.add(canonical);
+    if (document.querySelector('meta[http-equiv="refresh" i]')) failures.push('普通页面出现自动跳转 ' + path);
   }
-  urls.add(canonical);
+  verifyGuide(document, path);
   if (containsCredential(html)) {
     failures.push('页面含高风险字段 ' + path);
   }
@@ -189,7 +301,12 @@ function verifyInventory() {
     if (/^dist\/(?:projects|notes)\/(?!browse\/)[^/]+\/index\.html$/u.test(file)
       && !allowedUrls.has(file.slice(4, -10))) failures.push('出现清单外的文章页面');
   }
+  for (const path of bookmarks) {
+    if (!pages.has(diskPath(path))) failures.push('缺少旧专题跳转页 ' + path);
+  }
   if (!counts.projects && pages.has('dist/projects/index.html')) failures.push('空项目栏目不应生成');
+  const library = JSON.parse(readFileSync('dist/library.json', 'utf8'));
+  if (!isDeepStrictEqual(library, libraryIndex(notes, guides.values()))) failures.push('笔记库筛选索引与公开清单不一致');
   const search = JSON.parse(readFileSync('dist/pagefind/pagefind-entry.json', 'utf8'));
   const indexed = search.languages['zh-cn']?.page_count ?? 0;
   if (indexed !== counts.notes || articles !== counts.notes || notes.length !== counts.notes) failures.push('中文索引与公开笔记数量不一致');
@@ -199,13 +316,13 @@ function verifyInventory() {
   for (const el of feed.querySelectorAll('item link')) {
     if (!allowedUrls.has(el.textContent.slice(origin.length))) failures.push('出现清单外订阅项');
   }
-  const listed = new Set();
+  const expected = new Set(['/', '/notes/', '/about/', ...directories.values(), ...allowedUrls]);
+  if (counts.projects) expected.add('/projects/');
   for (const el of sitemap.querySelectorAll('loc')) {
     const link = el.textContent;
-    if (!urls.has(link) || listed.has(link)) failures.push('站点地图存在重复或无效的网址');
-    listed.add(link);
+    if (!urls.has(link) || !expected.delete(link.slice(origin.length))) failures.push('站点地图存在重复或无效的网址');
   }
-  for (const url of allowedUrls) if (!listed.has(origin + url)) failures.push('站点地图缺少公开页面 ' + url);
+  for (const url of expected) failures.push('站点地图缺少公开页面 ' + url);
 }
 
 /******************************************************************************
@@ -215,14 +332,14 @@ function verifyInventory() {
 - Note      : 搜索分片与索引必须放在各自的目录内，不能混入原稿或其他文件。
  ******************************************************************************/
 function approvedOutput(path) {
-  if (allowedTopFiles.has(path)) return true;
+  if (allowedFiles.has(path)) return true;
   if (path.startsWith('pagefind/')) {
     const name = path.slice('pagefind/'.length);
     return indexFiles.has(name) || /^pagefind\.zh-cn_[a-f\d]+\.pf_meta$/u.test(name)
       || /^fragment\/zh-cn_[a-f\d]+\.pf_fragment$/u.test(name)
       || /^index\/zh-cn_[a-f\d]+\.pf_index$/u.test(name);
   }
-  return /^(?:notes|projects|topics|about|search)\/(?:[a-z\d-]+\/)*index\.html$/u.test(path)
+  return /^(?:notes|projects|about|search)\/(?:[a-z\d-]+\/)*index\.html$/u.test(path)
     || /^_astro\/[\w.-]+\.(?:css|js|svg|woff2?|ttf|png)$/u.test(path)
     || /^media\/[a-f\d]{20}(?:-\w+)?\.(?:png|jpg|webp|gif|avif|svg)$/u.test(path);
 }
