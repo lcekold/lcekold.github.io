@@ -341,6 +341,7 @@ function approvedOutput(path) {
   }
   return /^(?:notes|projects|about|search)\/(?:[a-z\d-]+\/)*index\.html$/u.test(path)
     || /^_astro\/[\w.-]+\.(?:css|js|svg|woff2?|ttf|png)$/u.test(path)
+    || /^_astro\/github-avatar\.[\w-]{8}\.jpg$/u.test(path)
     || /^media\/[a-f\d]{20}(?:-\w+)?\.(?:png|jpg|webp|gif|avif|svg)$/u.test(path);
 }
 

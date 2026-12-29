@@ -1,12 +1,12 @@
 ---
 import Icon from './Icon.astro';
 import {profile, bioLines} from '../data/site.mjs';
-import avatar from '../assets/author.svg?url';
+import avatar from '../assets/github-avatar.jpg?url';
 
 const {home = false} = Astro.props;
 ---
 <div class:list={["profile", {"intro":home}]}>
-  <img src={avatar} width="108" height="108" alt="戴着耳机、手拿开发板的白猫" fetchpriority="high" />
+  <img src={avatar} width="108" height="108" alt={profile.name + ' 的 GitHub 头像'} fetchpriority="high" />
   <h1>{home && '你好，我是 '}<span>{profile.name}</span></h1>
   <p class="role">{profile.role}</p>
   <p class="intro-line">{bioLines[0]}<br/>{bioLines[1]}</p>
