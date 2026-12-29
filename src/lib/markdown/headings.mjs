@@ -5,22 +5,6 @@ const reserved = new Set([
 const headingTags = 'h1,h2,h3,h4,h5,h6';
 
 /******************************************************************************
-- brief     : 查找可用作文章标题的唯一一级标题
-- param     : [in] body - 已清洗的正文节点
-- Return    : 唯一非空的一级标题节点，否则返回 undefined
-- Note      : 只核对顶层标题，忽略引用和代码示例中的嵌套节点
- ******************************************************************************/
-export function primaryHeading(body) {
-    let candidate;
-    for (const element of body.children) {
-        if (element.localName !== 'h1') continue;
-        if (candidate) return undefined;
-        candidate = element;
-    }
-    return candidate?.textContent.trim() ? candidate : undefined;
-}
-
-/******************************************************************************
 - brief     : 按旧版 editor.md 的标题规则还原历史片段
 - param     : [in] level - 原标题级别，1 至 6
               [in] text  - 去除首尾空白的标题文字
@@ -75,17 +59,17 @@ function createMarker(document) {
 /******************************************************************************
 - brief     : 为正文分配可读且无重复的锚点，并生成文章目录与旧书签映射
 - param     : [in,out] body - 当前文章清洗后的正文节点
+              [in] title - 页面已显示的文章标题
 - Return    : headings 为显示顺序的标题列表，aliases 从旧片段指向新 id
-- Note      : 1. 页面模板已显示主标题，正文开头唯一的一级标题只保留定位点
+- Note      : 1. 开头一级标题与文章标题相同且不含图片或链接时，只保留定位点
               2. 旧片段重名时保留首次定义，新片段用独立前缀防止冲突
  ******************************************************************************/
-export function buildHeadings(body) {
+export function buildHeadings(body, title) {
     const document = body.ownerDocument;
     const headings = [];
     const aliases = new Map();
     const used = new Set();
     const levels = [];
-    const title = primaryHeading(body);
     const first = body.firstElementChild;
 
     /* 只提取显式书签，不信任原文 id。标题内的书签随所在标题一起迁移。 */
@@ -137,7 +121,7 @@ export function buildHeadings(body) {
         for (const alias of targets) {
             addAlias(aliases, anchor, alias, id);
         }
-        if (element === first && title === first && !element.querySelector('img, a[href]')) {
+        if (element === first && original === 1 && text === title && !element.querySelector('img, a[href]')) {
             anchor.id = id;
             element.replaceWith(anchor);
             continue;

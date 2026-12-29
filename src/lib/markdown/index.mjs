@@ -4,7 +4,7 @@ import { parseHTML } from 'linkedom';
 import MarkdownIt from 'markdown-it';
 import texmath from 'markdown-it-texmath';
 import sanitize from 'sanitize-html';
-import { buildHeadings, primaryHeading } from './headings.mjs';
+import { buildHeadings } from './headings.mjs';
 
 const markdown = new MarkdownIt({ html: true, linkify: true });
 markdown.linkify.set({ fuzzyEmail: false, fuzzyLink: false });
@@ -89,18 +89,16 @@ function serializeBody(body) {
 }
 
 /******************************************************************************
-- brief     : 从正文提取标题候选和用于笔记列表的纯文本摘要
+- brief     : 判断正文是否为空，并提取用于笔记列表的纯文本摘要
 - param     : [in] body - 已剥离元数据的 Markdown 字符串
-- Return    : title 仅取唯一非空的顶层一级标题，summary 缺失时为空串
-- Note      : 跳过示例代码、公式和图片，避免把它们的源码放进摘要
+- Return    : summary 缺失时为空串，空白笔记同时返回 empty 为 true
+- Note      : 只有开头一级标题的笔记仍视为空文。小节、代码、公式和图片不进入摘要
  ******************************************************************************/
 export function analyzeMarkdown(body) {
     const root = parseBody(body);
-    const heading = primaryHeading(root);
-    const title = heading?.textContent.trim();
     if (!root.querySelector('img, table, pre, code[data-math], a[href]')) {
-        if (heading && heading === root.firstElementChild) heading.remove();
-        if (!root.textContent.trim()) return { title, summary: '', empty: true };
+        if (root.firstElementChild?.localName === 'h1') root.firstElementChild.remove();
+        if (!root.textContent.trim()) return { summary: '', empty: true };
     }
     for (const node of root.querySelectorAll('pre,code[data-math],table,figure,h1,h2,h3,h4,h5,h6')) {
         node.remove();
@@ -110,9 +108,9 @@ export function analyzeMarkdown(body) {
         if (!text) continue;
         const letters = Array.from(text);
         const summary = letters.length > 100 ? letters.slice(0, 99).join('') + '…' : text;
-        return { title, summary };
+        return { summary };
     }
-    return { title, summary: '' };
+    return { summary: '' };
 }
 
 /******************************************************************************
@@ -352,13 +350,13 @@ function renderTasks(body) {
 /******************************************************************************
 - brief     : 从 Markdown 生成静态正文，供文章模板和索引构建共用
 - param     : [in] body - 已去掉文章元数据的 Markdown 原文
-              [in] options - 当前文件的资源解析器、图表构建器及问题记录回调
+              [in] options - 文章标题、资源解析器、图表构建器及问题记录回调
 - Return    : html 为可插入文章的片段，headings 与 aliases 指示锚点，hasMath 控制公式样式
 - Note      : 先清洗普通 HTML，再添加高亮、控件和公式，避免扩大原文的权限
  ******************************************************************************/
 export function renderMarkdown(body, options) {
     const root = parseBody(body);
-    const { headings, aliases } = buildHeadings(root);
+    const { headings, aliases } = buildHeadings(root, options.title);
     resolveResources(root, options, headings);
     renderBlocks(root, options);
     prioritizeLeadImage(root);

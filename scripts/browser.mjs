@@ -8,6 +8,7 @@ const baseURL = 'http://127.0.0.1:4321';
 const directory = 'reports/screenshots';
 const report = {widths: [], search: {}, errors: [], accessibility: {}, transfers: {}, checks: []};
 const notes = JSON.parse(readFileSync('.cache/notes.json', 'utf8'));
+const gallery = JSON.parse(readFileSync('.cache/gallery.json', 'utf8'));
 const routes = new Map();
 for (const note of notes) routes.set(note.filename, note);
 const ether = '/notes/ethercat-redundancy/';
@@ -120,7 +121,10 @@ async function network(browser) {
     check(!data.paths.includes('/library.json'), name + ' 未预载标题筛选索引');
     if (name === 'home') {
       check(data.bytes > 0 && data.bytes <= 500 * 1024, '首页首屏不超过 500 KiB');
-      check(!data.paths.join(' ').includes('.jpg'), '首页不预取三张接线原图');
+      check(gallery.length === 3, '接线图清单包含三张原图');
+      for (const image of gallery) {
+        check(!data.paths.includes(image.original), '首页没有预取接线原图 ' + image.original);
+      }
       check(!data.paths.includes('/legacy.json'), '没有旧书签时不读取迁移表');
     }
     await context.close();
@@ -453,6 +457,8 @@ async function search(page) {
   }
   const field = page.locator('#search-input');
   const hits = page.locator('#search-results .note-row');
+  check(await hits.first().locator('[data-title]').textContent() === '06-FreeRtos互斥量（优先级继承）例程',
+    '按函数名查找时搜索结果保留笔记编号');
   await field.focus();
   await field.dispatchEvent('compositionstart');
   await page.keyboard.press('ArrowDown');
@@ -488,7 +494,8 @@ async function search(page) {
   await queryTime(page, 'MQTT发布#');
   check(await page.locator('a[href$="/notes/mqtt-publish-subscribe/"]:visible').count() > 0, '带井号的 MQTT 文件名能找到原文');
   await queryTime(page, 'EtherCAT冗余很详细版');
-  check(await page.locator('#search-results .note-row').first().getAttribute('href') === baseURL + ether, '文件名与展示标题不同仍能定位原笔记');
+  check(await hits.first().getAttribute('href') === baseURL + ether, '按文件名检索可以定位精选笔记');
+  check(await hits.first().locator('[data-title]').textContent() === 'EtherCAT冗余很详细版', '搜索结果沿用精选笔记文件名');
   await queryTime(page, 'C++');
   const languages = JSON.parse(readFileSync('dist/pagefind/pagefind-entry.json','utf8'));
   check(languages.include_characters.includes('+') && languages.include_characters.includes('#'), '技术名称中的加号和井号独立参与索引');
@@ -612,7 +619,6 @@ async function reader(page) {
   await page.locator('dialog[open]').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('.wire-original').click();
-  const gallery = JSON.parse(readFileSync('.cache/gallery.json', 'utf8'));
   const preview = page.locator('.image-viewer[open] .viewer-source');
   check(await preview.getAttribute('href') === baseURL + gallery[1].original, '模拟断线后直接对照断点原图');
   await page.keyboard.press('ArrowRight');

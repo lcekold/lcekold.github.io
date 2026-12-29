@@ -10,16 +10,18 @@ const fence = '\x60\x60\x60';
 - brief     : 为每个用例独立记录路径解析、图表与诊断结果
 - param     : [in] body - 待渲染 Markdown
               [in] diagram - 可选的图表生成结果
+              [in] title - 页面已显示的文章标题
 - Return    : 正文节点、渲染元信息及回调记录
 - Note      : 测试仅使用内存中的资源映射，不请求外部图片
  ******************************************************************************/
-function inspect(body, diagram = null) {
+function inspect(body, diagram = null, title = 'note') {
     const links = [];
     const images = [];
     const issues = [];
     const diagrams = [];
     const options = {
         source: 'blog/unit/note.md',
+        title,
         /******************************************************************************
         - brief     : 模拟站内地址映射并记录源链接
         - param     : [in] url - 源链接
@@ -72,21 +74,46 @@ function inspect(body, diagram = null) {
 }
 
 /******************************************************************************
-- brief     : 检查唯一标题、无标题、多标题和代码中的伪标题
+- brief     : 检查正文标题和代码不进入摘要，开头的同名标题保留锚点
 - param     : None
 - Return    : 无返回值
 - Note      : None
  ******************************************************************************/
 function metadata() {
     const body = ['# **串口** 收发', '', fence + 'c', '# 示例标题', fence, '', '文章[内容](./a.md)。'].join('\n');
-    assert.deepEqual(analyzeMarkdown(body), { title: '串口 收发', summary: '文章内容。' });
-    assert.equal(analyzeMarkdown('# A\n# B').title, undefined);
-    assert.deepEqual(analyzeMarkdown('![未加载](./x.png)'), { title: undefined, summary: '' });
+    assert.deepEqual(analyzeMarkdown(body), { summary: '文章内容。' });
+    assert.deepEqual(analyzeMarkdown('# A\n# B'), { summary: '' });
+    assert.deepEqual(analyzeMarkdown('# 只有标题'), { summary: '', empty: true });
+    assert.deepEqual(analyzeMarkdown('![未加载](./x.png)'), { summary: '' });
     assert.equal(analyzeMarkdown('诊断'.repeat(80)).summary.length, 100);
     assert.equal(analyzeMarkdown('<script>私有</script>\n\n正文').summary, '正文');
-    const { root } = inspect(body);
+    const { root, aliases } = inspect(body, null, '串口 收发');
     assert.equal(root.querySelectorAll('h1,h2').length, 0);
     assert.equal(root.querySelectorAll('[id="串口 收发"]').length, 1);
+    assert.ok(root.ownerDocument.getElementById(aliases['串口 收发']));
+}
+
+/******************************************************************************
+- brief     : 确保与文章标题不同的开头小节和正文中的一级标题都可以定位
+- param     : None
+- Return    : None
+- Note      : 旧书签仍按原文中的一级标题生成
+ ******************************************************************************/
+function sectionTitles() {
+    const text = '问：两种通道有何区别？';
+    for (const start of ['', '背景说明。\n\n']) {
+        const result = inspect(start + '# ' + text + '\n\n## 举例\n\n示例。', null, '02-角色和通道');
+        assert.equal(result.headings.length, 2);
+        assert.equal(result.headings[0].text, text);
+        assert.equal(result.headings[1].text, '举例');
+        assert.equal(result.root.querySelector('h1'), null);
+        assert.equal(result.root.querySelector('h2').id, result.aliases[text]);
+        assert.equal(result.root.querySelector('h3').id, result.aliases['举例']);
+    }
+    const repeated = inspect('引言。\n\n# 同名', null, '同名');
+    assert.equal(repeated.headings[0].text, '同名');
+    const linked = inspect('# [同名](./note.md)\n\n正文', null, '同名');
+    assert.ok(linked.root.querySelector('h2 a[href="/notes/target/"]'));
 }
 
 /******************************************************************************
@@ -297,7 +324,8 @@ function bookmarks() {
     ].join('\n'));
     assert.equal(aliases['part-1'], aliases['小节']);
     assert.ok(aliases['小节']);
-    assert.equal(aliases.overview, headings[0].id);
+    assert.equal(aliases.overview, headings[1].id);
+    assert.equal(aliases.intro, headings[0].id);
     assert.equal(aliases.intro, aliases['简介']);
     assert.equal(root.querySelectorAll('[id="part-1"]').length, 1);
     assert.equal(root.querySelectorAll('[id="main"],[id="reader-menu"],[id="__proto__"],[onclick],[name]').length, 0);
@@ -346,7 +374,7 @@ function imageDescriptions() {
         '<figure><img src="example.png" alt=" "><figcaption>作者的图注</figcaption></figure>',
         '', '![](unknown.png)', '', '### 端口', '', '![](missing.png)',
     ].join('\n'));
-    assert.equal(images[0].alt, '正文配图 1');
+    assert.equal(images[0].alt, '文章 · 配图 1');
     assert.equal(images[1].alt, '作者的说明');
     assert.equal(images[2].alt, '标题');
     assert.equal(images[3].alt, '作者的图注');
@@ -355,7 +383,8 @@ function imageDescriptions() {
     assert.equal(root.querySelector('.image-fallback').textContent, '图片暂不可用 · 端口 · 配图 6');
 }
 
-test('从正文提取唯一主标题和纯文本摘要', metadata);
+test('纯文本摘要和重复文章标题的锚点', metadata);
+test('正文提问保留为可定位的小节', sectionTitles);
 test('保留图片说明，空标签仅补充小节和顺序', imageDescriptions);
 test('HTML 实体、空元素、公式和代码缩进可往返', roundTrip);
 test('旧版 HTML 书签保留安全定位点', bookmarks);

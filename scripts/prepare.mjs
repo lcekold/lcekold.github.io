@@ -133,7 +133,9 @@ function prepareArticle({item, body}, context) {
     const oldList = /^(# EtherCAT 概述\r?\n)<summary>展开完整目录<\/summary>\r?\n(?:[ \t]*- \[[^\r\n]+\]\(#sec-[\d-]+\)\r?\n|\r?\n)+<\/details>/u;
     body = body.replace(oldList, '$1');
   }
-  const content = renderMarkdown(body, {source, issue, resolveLink, resolveImage, renderDiagram});
+  const content = renderMarkdown(body, {
+    source, title: item.title, issue, resolveLink, resolveImage, renderDiagram,
+  });
   save('.cache/content/' + slug + '.json', content);
   return content.headings;
 }

@@ -32,7 +32,7 @@ function exclusion(source, body, meta, raw) {
 }
 
 /******************************************************************************
-- brief     : 按目录和正文生成标题与摘要，保留评审确认的展示名称。
+- brief     : 优先采用作者填写的标题，默认保留文件名中的编号和标点。
 - param     : [in] source - 原文相对路径
               [in] body - Markdown 正文
               [in] meta - 可选的元数据
@@ -45,17 +45,17 @@ function metadata(source, body, meta, row) {
   let original = source;
   for (const [oldPath, newPath] of moved) if (newPath === source) original = oldPath;
   const chosen = bySource.get(original) ?? bySource.get(source);
-  const {title: heading, summary, empty} = analyzeMarkdown(body);
+  const {summary, empty} = analyzeMarkdown(body);
   if (empty && !meta.summary?.trim()) return null;
   const filename = posix.basename(source).slice(0, -3);
   const directory = posix.dirname(source).split('/').slice(1).join('/');
   const category = project ? '项目' : source.split('/')[1];
   const slug = articleId(original, meta.slug ?? chosen?.slug);
   if (priority.has(slug) && chosen?.slug !== slug) throw new Error('地址冲突，精选文章保留地址 ' + source);
-  const title = meta.title?.trim() || chosen?.title || heading || filename;
-  row.titleSource = meta.title?.trim() ? '元数据' : chosen ? '评审选读' : heading ? '唯一一级标题' : '文件名';
+  const customTitle = meta.title?.trim();
+  row.titleSource = customTitle ? '元数据' : '文件名';
   const item = {
-    slug, source, title, category, directory, filename,
+    slug, source, title: customTitle || filename, category, directory, filename,
     url: (project ? '/projects/' : '/notes/') + slug + '/',
     customSummary: Boolean(meta.summary?.trim() || chosen?.summary),
     lead: meta.summary?.trim() ? undefined : chosen?.lead,

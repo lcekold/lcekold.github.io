@@ -22,9 +22,9 @@ const redirects = topicRedirects(notes);
 const bookmarks = ['/topics/', '/topics/ethercat/', '/topics/freertos/', '/topics/firmware/'];
 const hostname = new URL(origin).hostname;
 const guides = new Map();
-const noteUrls = new Set();
+const notesByUrl = new Map();
 const questionUrls = new Set();
-for (const note of notes) noteUrls.add(note.url);
+for (const note of notes) notesByUrl.set(note.url, note);
 for (const guide of JSON.parse(readFileSync('.cache/guides.json', 'utf8'))) {
   if (!guide.url || directories.get(guide.directory) !== guide.url || guides.has(guide.url)) {
     failures.push('学习路线目录不存在或重复');
@@ -175,7 +175,7 @@ function verifyGuideLinks(block, kind, entries, path) {
   }
   for (const [index, entry] of entries.entries()) {
     const [article, fragment] = entry.url.split('#');
-    if (!noteUrls.has(article) || anchors[index].getAttribute('href') !== entry.url
+    if (!notesByUrl.has(article) || anchors[index].getAttribute('href') !== entry.url
       || (kind === 'question' && !fragment)) {
       failures.push('导读链接未指向指定的公开笔记或章节 ' + path);
     }
@@ -251,7 +251,13 @@ function verifyPage(file) {
   }
   if (document.querySelectorAll('[data-pagefind-body]').length) {
     articles++;
-    if (!document.querySelector('.reader-content') || !document.querySelector('[data-pagefind-meta="title[content]"]')?.getAttribute('content')) failures.push('缺少文章或搜索标题 ' + path);
+    const note = notesByUrl.get(path);
+    const searchTitle = document.querySelector('[data-pagefind-meta="title[content]"]')?.getAttribute('content');
+    if (!document.querySelector('.reader-content')) failures.push('缺少笔记正文 ' + path);
+    if (!note || document.querySelector('article h1')?.textContent !== note.title
+      || searchTitle !== (note.listTitle ?? note.title)) {
+      failures.push('正文或搜索标题与笔记清单不一致 ' + path);
+    }
   }
   const ids = new Set();
   for (const element of document.querySelectorAll('[id]')) {
@@ -291,6 +297,10 @@ function verifyInventory() {
     if (row.url) {
       allowedUrls.add(row.url);
       if (!pages.has(diskPath(row.url))) failures.push('文章未生成 ' + row.url);
+      const note = notesByUrl.get(row.url);
+      if (note && row.titleSource !== '元数据' && note.title !== note.filename) {
+        failures.push('未指定标题的笔记没有沿用文件名 ' + row.url);
+      }
     }
     if (row.source.startsWith('blog/') && legacy[row.source] !== row.url) failures.push('旧书签与迁移清单不一致');
   }
@@ -314,7 +324,12 @@ function verifyInventory() {
   const sitemap = new DOMParser().parseFromString(readFileSync('dist/sitemap.xml', 'utf8'), 'text/xml');
   if (feed.querySelectorAll('item').length !== counts.notes + counts.projects) failures.push('订阅条目数与公开清单不符');
   for (const el of feed.querySelectorAll('item link')) {
-    if (!allowedUrls.has(el.textContent.slice(origin.length))) failures.push('出现清单外订阅项');
+    const path = el.textContent.slice(origin.length);
+    if (!allowedUrls.has(path)) failures.push('出现清单外订阅项');
+    const note = notesByUrl.get(path);
+    if (note && el.parentElement.querySelector('title')?.textContent !== note.title) {
+      failures.push('订阅标题与笔记清单不一致 ' + path);
+    }
   }
   const expected = new Set(['/', '/notes/', '/about/', ...directories.values(), ...allowedUrls]);
   if (counts.projects) expected.add('/projects/');

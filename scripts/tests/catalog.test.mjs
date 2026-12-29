@@ -41,7 +41,7 @@ function inspectCatalog(contents, renames = []) {
 }
 
 /******************************************************************************
-- brief     : 检查正文标题和文件名回退、显式元数据、旧个人页和非文章文件
+- brief     : 检查默认文件名、显式元数据、旧个人页和非文章文件
 - param     : None
 - Return    : None
 - Note      : CRLF 和 UTF-8 BOM 与常见 Windows 编辑器保持一致
@@ -67,7 +67,7 @@ function noteMetadata() {
     assert.equal(catalog.entries.length, 4);
     const [first, second, third, fourth] = catalog.entries;
     assert.equal(first.item.source, plain);
-    assert.equal(first.item.title, '串口收发');
+    assert.equal(first.item.title, '2-读写');
     assert.equal(first.item.summary, '用循环缓冲区记录字节。');
     assert.equal(first.item.date, undefined);
     assert.equal(first.item.updated, undefined);
@@ -86,6 +86,39 @@ function noteMetadata() {
     assert.equal(catalog.legacy.get(about), '/about/');
     assert.equal(catalog.legacy.get(custom), second.item.url);
     assert.equal(catalog.legacy.size, 5);
+}
+
+/******************************************************************************
+- brief     : 验证普通和精选笔记保留文件编号，正文中的提问不替换文章标题
+- param     : None
+- Return    : None
+- Note      : 在隔离目录创建同名测试文件，验证精选笔记仍沿用固定地址
+ ******************************************************************************/
+function filenameTitles() {
+    const question = '背景说明。\n\n# 问：两种通道有何区别？\n\n具体回答。';
+    const ordinary = 'blog/工控/工业以太网/EtherNetIP/02-EtherNETIP的角色和通道.md';
+    const selected = 'blog/嵌入式与硬件/通信协议/MQTT/02-MQTT发布#订阅模式介绍.md';
+    const blank = 'blog/Linux/003-协议.v2+A.MD';
+    const catalog = inspectCatalog({
+        [ordinary]: question,
+        [selected]: '# 通信方式\n\n正文',
+        [blank]: '---\ntitle: "   "\n---\n' + question,
+    });
+    assert.equal(catalog.entries.length, 3);
+    const titles = new Map();
+    for (const { item } of catalog.entries) {
+        titles.set(item.source, item.title);
+        assert.equal(item.listTitle, undefined);
+    }
+    assert.equal(titles.get(ordinary), '02-EtherNETIP的角色和通道');
+    assert.equal(titles.get(selected), '02-MQTT发布#订阅模式介绍');
+    assert.equal(titles.get(blank), '003-协议.v2+A');
+    for (const row of catalog.rows) assert.equal(row.titleSource, '文件名');
+    assert.equal(catalog.legacy.get(selected), '/notes/mqtt-publish-subscribe/');
+    const custom = inspectCatalog({ [selected]: '---\ntitle: 作者指定标题\n---\n' + question });
+    assert.equal(custom.entries[0].item.title, '作者指定标题');
+    assert.equal(custom.rows[0].titleSource, '元数据');
+    assert.equal(custom.legacy.get(selected), catalog.legacy.get(selected));
 }
 
 /******************************************************************************
@@ -222,7 +255,7 @@ function routes() {
     const collision = '---\nslug: same-address\n---\n' + title;
     const sources = [oldPath, 'blog/工控/记录 A B#1.md', 'blog/工控/记录 A+B#1？.md'];
     const files = {};
-    for (const source of sources) files[source] = title;
+    for (const source of sources) files[source] = '---\ntitle: 同题\n---\n' + title;
     const catalog = inspectCatalog(files);
     assert.equal(catalog.legacy.size, sources.length);
     assert.equal(new Set(catalog.legacy.values()).size, sources.length);
@@ -234,6 +267,7 @@ function routes() {
         assert.equal(catalog.legacy.get(params.get('tid')), '/notes/' + articleId(path) + '/');
     }
     const renamed = inspectCatalog({ [current]: title }, [[oldPath, current]]);
+    assert.equal(renamed.entries[0].item.title, '新记录');
     assert.equal(renamed.legacy.get(current), catalog.legacy.get(oldPath));
     assert.equal(renamed.legacy.get(oldPath), renamed.legacy.get(current));
     /* 默认地址会先触发重复路由，用不同地址单独覆盖旧文件仍存在的迁移校验。 */
@@ -303,6 +337,7 @@ function remoteAddresses() {
 }
 
 test('无元数据、YAML、空白文、无扩展名与旧个人页', noteMetadata);
+test('默认标题保留编号、标点和文件名，只有显式标题可覆盖', filenameTitles);
 test('未获准目录、草稿和敏感文本不得生成页面与旧链接', privacy);
 test('项目明确公开且履历材料完整才收录', projectRequirements);
 test('无效编码和元数据停止收录，正文分隔线保持原样', invalidMetadata);

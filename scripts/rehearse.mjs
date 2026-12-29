@@ -4,6 +4,7 @@ import {
   cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, renameSync, writeFileSync,
 } from 'node:fs';
 import {dirname, join, resolve, sep} from 'node:path';
+import {parseHTML} from 'linkedom';
 import sharp from 'sharp';
 import {collectFiles} from '../src/lib/files.mjs';
 import {fingerprint} from '../src/lib/policy.mjs';
@@ -102,7 +103,7 @@ for (const name of ['package.json','astro.config.mjs','pagefind.yml','src','scri
   cpSync(name, isolated(name), {recursive:true});
 }
 const folder = 'blog/嵌入式与硬件/通信协议/';
-const note = folder + '串口抓包.md';
+const note = folder + '01-串口抓包.md';
 const project = [
   '---', 'public: true', 'title: 仅在隔离环境使用的合成样本', 'summary: 测试案例显示逻辑',
   'role: 整理串口记录', 'decision: 采用逐帧比对', 'result: 两帧顺序一致',
@@ -120,7 +121,10 @@ fixture('projects/unpublished.md', project.replace('public: true', 'public: fals
 run('build');
 const notes = data('.cache/notes.json');
 assert.equal(notes.length, 1);
-assert.equal(notes[0].title, '串口抓包时如何识别一帧数据');
+assert.equal(notes[0].title, '01-串口抓包');
+const {document} = parseHTML(readFileSync(isolated('dist' + notes[0].url + 'index.html'), 'utf8'));
+assert.equal(document.querySelector('article h1').textContent, '01-串口抓包');
+assert.ok(document.querySelector('.reader-content h2').textContent.startsWith('串口抓包时如何识别一帧数据'));
 assert.equal(data('dist/pagefind/pagefind-entry.json').languages['zh-cn'].page_count, 1);
 assert.ok(readFileSync(isolated('dist/notes/index.html'), 'utf8').includes(notes[0].title));
 assert.ok(existsSync(isolated('dist/media/' + fingerprint(image) + '.png')));
@@ -128,7 +132,8 @@ passed('无元数据新笔记及相对配图自动进入静态正文、目录和
 const index = data('dist/library.json');
 assert.equal(index.length, 1);
 assert.equal(index[0].url, notes[0].url);
-assert.equal(index[0].filename, '串口抓包');
+assert.equal(index[0].title, '01-串口抓包');
+assert.equal(index[0].filename, undefined);
 assert.deepEqual(data('.cache/guides.json'), []);
 for (const path of ['topics/', 'topics/ethercat/', 'topics/freertos/', 'topics/firmware/']) {
   const redirect = readFileSync(isolated('dist/' + path + 'index.html'), 'utf8');
