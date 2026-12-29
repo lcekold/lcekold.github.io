@@ -1,0 +1,39 @@
+---
+import {origin} from '../../data/site.mjs';
+import {getNotes} from '../../lib/site.mjs';
+import {topicRedirects} from '../../components/library/catalog.mjs';
+
+/******************************************************************************
+- brief     : 为旧专题首页和三个旧阅读入口生成无需脚本的跳转页。
+- param     : None
+- Return    : 每个旧路径的路由参数与笔记库目标地址
+- Note      : 空路径参数对应 /topics/，没有公开笔记的目录回到笔记库首页。
+ ******************************************************************************/
+export async function getStaticPaths() {
+  const paths = [];
+  for (const [path, target] of topicRedirects(await getNotes())) {
+    const slug = path.slice('/topics/'.length, -1) || undefined;
+    paths.push({params: {slug}, props: {target}});
+  }
+  return paths;
+}
+const {target} = Astro.props;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="学习路线和工程问题已移至朝花夕拾的笔记库。" />
+    <meta name="robots" content="noindex,follow" />
+    <link rel="canonical" href={new URL(target, origin)} />
+    <meta http-equiv="refresh" content={'0;url=' + target} />
+    <title>前往笔记库 · 朝花夕拾</title>
+  </head>
+  <body>
+    <main>
+      <h1>学习路线已移至笔记库</h1>
+      <p>如果浏览器没有自动跳转，请<a href={target}>打开笔记库</a>。</p>
+    </main>
+  </body>
+</html>

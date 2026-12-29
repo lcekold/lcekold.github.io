@@ -1,0 +1,95 @@
+---
+import Icon from '../Icon.astro';
+
+const { folders, selected, nested = false } = Astro.props;
+const icons = new Map([
+    ['工控', 'bolt'], ['嵌入式与硬件', 'chip'], ['Linux', 'terminal'],
+    ['编程语言', 'code'], ['工具', 'sliders'], ['前端', 'globe'],
+    ['视觉', 'zoom'], ['实验室与项目', 'flag'],
+]);
+---
+<ul class:list={['branches', { nested }]}>
+    {folders.map(
+        /******************************************************************************
+        - brief     : 展示目录和独立的展开控件，默认展开当前条目的祖先
+        - param     : [in] folder - 当前层级的目录节点
+        - Return    : 目录链接、笔记数量及可选的子目录树
+        - Note      : 关闭脚本后仍可用原生链接和 details 浏览目录
+         ******************************************************************************/
+        (folder) => {
+            const isCurrent = selected === folder.path;
+            const isParent = selected.startsWith(folder.path + '/');
+            const expandable = folder.children.length > 0;
+            return (
+                <li>
+                    <a href={folder.url} data-path={folder.path} class:list={{ expandable, ancestor: isParent }}
+                       aria-current={isCurrent ? 'page' : undefined}>
+                        {!nested && <Icon name={icons.get(folder.name) || 'folder'} size={17} />}
+                        <span>{folder.name}</span>
+                        <small>{folder.count}</small>
+                    </a>
+                    {expandable &&
+                        <details open={isCurrent || isParent}>
+                            <summary aria-label={'展开或收起' + folder.name + '子目录'}>
+                                <Icon name="angle" size={16} />
+                            </summary>
+                            <Astro.self folders={folder.children} selected={selected} nested />
+                        </details>
+                    }
+                </li>
+            );
+        }
+    )}
+</ul>
+
+<style>
+    .branches {
+        padding: 0;
+        margin: 0;
+        list-style: none;
+        font-size: 15px;
+        --toggle-size: 34px;
+    }
+    .nested {
+        margin: 2px 0 6px 18px;
+        padding-left: 6px;
+        border-left: 1px solid var(--line);
+        font-size: 14px;
+    }
+    li { position: relative; margin: 0; padding: 0; }
+    a, summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        gap: 9px;
+        border-radius: 6px;
+        color: var(--muted);
+        text-decoration: none;
+    }
+    a { padding: 7px 9px; line-height: 1.5; }
+    a.expandable { margin-right: var(--toggle-size); }
+    span { overflow-wrap: anywhere; }
+    small {
+        margin-left: auto;
+        font: 12px var(--mono);
+        font-variant-numeric: tabular-nums;
+    }
+    a.ancestor { color: var(--blue); }
+    a:hover, summary:hover { color: var(--blue); background: var(--panel); }
+    a[aria-current] { color: var(--blue); font-weight: 650; background: var(--soft); }
+    summary {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: var(--toggle-size);
+        justify-content: center;
+        list-style: none;
+        cursor: pointer;
+    }
+    summary::-webkit-details-marker { display: none; }
+    details[open] > summary :global(svg) { transform: rotate(90deg); }
+    @media (max-width: 760px), (pointer: coarse) {
+        .branches { --toggle-size: 44px; }
+        .nested { margin-left: 10px; padding-left: 4px; }
+    }
+</style>

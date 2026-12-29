@@ -1,0 +1,139 @@
+---
+import {readFileSync} from 'node:fs';
+import Icon from './Icon.astro';
+import illustration from '../assets/ethercat.svg?url';
+import {captions} from '../data/site.mjs';
+const {note} = Astro.props;
+const gallery = JSON.parse(readFileSync('.cache/gallery.json', 'utf8'));
+const images = [{original: illustration}, ...gallery];
+---
+<article class="feature">
+  <div class="feature-copy">
+    <div class="eyebrow"><Icon name="book" size={16}/>工业通信<span>/</span>EtherCAT</div>
+    <h3><a href={note.url}>{note.title}</a></h3>
+    <p id="figure-summary" aria-live="polite">{captions[0].intro}</p>
+    <div class="feature-ops">
+      <a class="btn primary" href={note.url}>阅读笔记<Icon name="next" size={16}/></a>
+      {note.guide && <a class="jump" href={note.guide.url}>学习路线<Icon name="angle" size={17}/></a>}
+    </div>
+  </div>
+  <div class="gallery">
+    <a class="enlarge" href={illustration} aria-label="放大当前接线图">
+      <img id="selected-image" alt={captions[0].alt} width="560" height="360" src={illustration} fetchpriority="high"/>
+      <span class="zoom-icon"><Icon name="zoom" size={15}/></span>
+    </a>
+    <div class="thumbs" role="group" aria-label="接线图对照">
+      {images.map(
+        /******************************************************************************
+- brief     : 生成可独立访问的原图链接，仅为预览请求缩略图。
+- param     : [in] image - 公开资源描述
+              [in] i - 设备示意和原图的索引，从 0 开始
+- Return    : 包含示意说明的原图入口
+- Note      : None
+ ******************************************************************************/
+        (image, i) => (
+          <a class="photo" href={image.original} data-caption={captions[i].intro} data-alt={captions[i].alt}
+            aria-label={'查看' + captions[i].label} aria-current={i === 0 ? 'true' : undefined}>
+            {image.thumb ? <img src={image.thumb} alt="" width="60" height="30"/> : <Icon name="chip" size={22}/>}
+            <span>{captions[i].label}</span>
+          </a>
+        )
+      )}
+    </div>
+  </div>
+</article>
+<dialog class="feature-viewer" aria-labelledby="viewer-title">
+  <div class="viewer-heading">
+    <h2 id="viewer-title">设备示意</h2>
+    <button type="button" class="btn" id="viewer-scale">查看细节</button>
+    <button type="button" aria-label="关闭大图" id="viewer-close"><Icon name="close" size={23}/></button>
+  </div>
+  <div class="image-stage" tabindex="0" role="region" aria-label="接线图细节">
+    <img id="viewer-image" alt="" />
+  </div>
+  <p id="viewer-caption"></p>
+  <div class="viewer-controls">
+    <button type="button" class="jump" id="viewer-prev"><Icon name="back"/>上一张</button>
+    <span id="viewer-position" aria-live="polite"></span>
+    <button type="button" class="jump" id="viewer-next">下一张<Icon name="next"/></button>
+  </div>
+</dialog>
+<script src="../scripts/gallery.mjs"></script>
+
+<style>
+  .feature {
+    display: grid; grid-template-columns: minmax(0,39%) minmax(0,1fr);
+    grid-template-areas: "gallery copy"; overflow: hidden; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 3px 13px var(--shadow);
+  }
+  .feature-copy { grid-area: copy; display: flex; flex-direction: column; justify-content: center; padding: 27px clamp(25px,3vw,40px); }
+  .eyebrow { display: flex; align-items: center; gap: 7px; color: var(--blue); font-weight: 600; font-size: 13px; }
+  .eyebrow span { color: var(--muted); font-weight: 400; }
+  h3 { font-size: 25px; margin: 9px 0 10px; font-weight: 735; letter-spacing: -.015em; }
+  p { font-size: 15.5px; color: var(--muted); line-height: 1.82; text-wrap: pretty; }
+  .feature-ops { display: flex; gap: 20px; align-items: center; margin-top: 19px; }
+  .gallery {
+    grid-area: gallery; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px;
+    background: linear-gradient(135deg, var(--tint),var(--bg)); border-right: 1px solid var(--line);
+  }
+  .enlarge {
+    position: relative; display: grid; align-content: center; min-height: 182px;
+    padding: 4px; border-radius: 8px; flex: 1; cursor: zoom-in;
+  }
+  .gallery[data-photo] .enlarge { background: white; }
+  :global([data-theme="dark"]) .enlarge { background: #e6effa; }
+  #selected-image { height: 178px; object-fit: contain; width: 100%; }
+  .zoom-icon {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    width: 28px; height: 28px; position: absolute; right: 2px; top: 2px;
+    display: grid; place-items: center; color: var(--muted);
+  }
+  .enlarge:hover .zoom-icon { color: var(--blue); }
+  .thumbs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+  .photo {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    height: 61px; gap: 2px; font-size: 12px; line-height: 18px; color: var(--muted); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 2px; cursor: pointer;
+  }
+  .photo :global(svg) { margin: auto; }
+  .photo img { height: 28px; border-radius: 3px; object-fit: contain; background: white; }
+  .photo[aria-current], .photo:hover { border-color: var(--blue); color: var(--blue); }
+  .photo[aria-current] { box-shadow: inset 0 0 0 1px var(--blue); font-weight: 620; }
+  .feature-viewer {
+    width: min(96%, 1080px); max-width: 96%; max-height: 96dvh;
+    padding: 20px; color: var(--ink); background: var(--panel); border: none; border-radius: 14px;
+  }
+  .feature-viewer::backdrop { background: rgb(8 17 32 / .72); }
+  :global(html:has(.feature-viewer[open])) { overflow: hidden; }
+  .viewer-heading, .viewer-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .viewer-heading h2 { margin-right: auto; font-size: 21px; }
+  #viewer-close { width: 44px; height: 44px; }
+  .image-stage { overflow: auto; max-height: 57dvh; margin-block: 16px; border-radius: 8px; background: #fff; }
+  #viewer-image { display: block; width: 100%; height: min(57dvh,590px); object-fit: contain; }
+  .zoomed #viewer-image { width: max(1300px, 150%); max-width: none; height: auto; }
+  .viewer-controls { margin-top: 10px; }
+  #viewer-position { font: 14px var(--mono); color: var(--muted); }
+  @media (max-width: 900px) {
+    .gallery { padding-inline: 9px; }
+    .thumbs { gap: 4px; }
+  }
+  @media (max-width: 740px) {
+    .feature { grid-template-columns: minmax(0,1fr); grid-template-areas: "copy" "gallery"; }
+    .feature-copy { padding: 20px; }
+    h3 { margin: 7px 0; font-size: 21px; }
+    p { font-size: 15px; }
+    .feature-ops { margin-top: 13px; }
+    .gallery { padding: 10px 11px 12px; border: 0; border-top: 1px solid var(--line); }
+    .enlarge { min-height: 150px; }
+    #selected-image { height: clamp(154px,44vw,215px); }
+    .feature-viewer { padding: 13px; }
+    .viewer-heading h2 { font-size: 18px; }
+    .image-stage { max-height: 45dvh; }
+    #viewer-image { height: 42dvh; }
+  }
+  @media (max-width: 365px) {
+    .feature-copy { padding: 15px; }
+    .gallery { padding-inline: 7px; }
+    .photo { font-size: 11px; }
+  }
+</style>

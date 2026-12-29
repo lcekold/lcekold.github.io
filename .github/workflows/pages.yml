@@ -1,40 +1,103 @@
-name: Deploy static site to Pages
+name: Build and deploy 朝花夕拾
 
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
   workflow_dispatch:
+    inputs:
+      restore:
+        description: '仅回退时填写已验证安全版本的 40 位提交 SHA'
+        type: string
+        required: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
-      - name: Upload static site artifact
-        uses: actions/upload-pages-artifact@v5
+      - name: 核对手动回退版本仍获准公开且属于发布分支
+        if: inputs.restore != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESTORE: ${{ inputs.restore }}
+          APPROVED: ${{ vars.PAGES_SAFE_RESTORE_SHA }}
+        run: |
+          [[ "$RESTORE" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$RESTORE" != "$APPROVED" ]]; then
+            echo "目标版本尚未获准回退，请先复核该版本的公开范围。"
+            exit 1
+          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RESTORE...$GITHUB_SHA" --jq '.status')
+          [[ "$state" == ahead || "$state" == identical ]]
+      - uses: actions/checkout@v7.0.1
         with:
-          path: .
-          include-hidden-files: true
+          ref: ${{ inputs.restore || github.sha }}
+          persist-credentials: false
+      - name: 检查静态站构建文件
+        run: |
+          test -f .nvmrc && test -f scripts/verify.mjs && test -f package-lock.json
+          test ! -e config.json && test ! -e core/core.js
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: 固定包管理器并按锁文件安装
+        run: |
+          manager=$(node --print "require('./package.json').packageManager")
+          [[ "$manager" =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "npm@$(npm --version)" != "$manager" ]]; then npm install -g "$manager"; fi
+          test "npm@$(npm --version)" = "$manager"
+          npm ci --no-fund --no-audit
+      - run: npm test
+      - run: npm run build
+      - name: 仅打包已通过检查的静态文件
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: dist/
+          include-hidden-files: false
+          retention-days: 7
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: 跳过已被新提交替代的构建
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq '.sha')
+          if [[ "$GITHUB_SHA" == "$head" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "发布分支已有新提交，本次构建跳过部署。"
+          fi
+      - name: 核对 Pages 配置
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/configure-pages@v6.0.0
+      - name: 部署 GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/deploy-pages@v5.0.1

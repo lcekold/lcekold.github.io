@@ -1,0 +1,49 @@
+---
+import Icon from './Icon.astro';
+import {profile, bioLines} from '../data/site.mjs';
+import avatar from '../assets/github-avatar.jpg?url';
+
+const {home = false} = Astro.props;
+---
+<div class:list={["profile", {"intro":home}]}>
+  <img src={avatar} width="108" height="108" alt={profile.name + ' 的 GitHub 头像'} fetchpriority="high" />
+  <h1>{home && '你好，我是 '}<span>{profile.name}</span></h1>
+  <p class="role">{profile.role}</p>
+  <p class="intro-line">{bioLines[0]}<br/>{bioLines[1]}</p>
+  <div class="contacts">
+    {home && <a class="btn" href="/notes/"><Icon name="book" size={17}/>笔记库</a>}
+    <a class="btn" href="/about/print/"><Icon name="file" size={17}/>{home ? '个人简历' : '简历预览'}</a>
+    <a class="btn" href={profile.github} target="_blank" rel="noopener noreferrer" aria-label="GitHub 个人主页，在新标签页打开">
+      <Icon name="github" size={17}/>GitHub<span class="external"><Icon name="diagonal" size={12}/></span>
+    </a>
+  </div>
+</div>
+<style>
+  .profile { padding: 36px 0 46px; display: flex; align-items: center; flex-direction: column; text-align: center; }
+  .intro { padding: 48px 0 50px; }
+  img {
+    display: block; border-radius: 50%; border: 4px solid var(--panel);
+    box-shadow: 0 0 0 1px var(--border), 0 7px 26px rgb(26 106 180 / 17%);
+  }
+  h1 { font-size: 35px; font-weight: 770; line-height: 1.28; letter-spacing: -.025em; margin-top: 17px; }
+  .intro h1 { font-size: 42px; }
+  .role { font-size: 18px; font-weight: 540; margin-top: 11px; color: var(--muted); }
+  .intro-line { color: var(--muted); max-width: 39em; line-height: 1.85; margin-top: 1px; text-wrap: balance; }
+  .intro-line br { display: none; }
+  .contacts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 19px; }
+  .external { display: inline-flex; margin-left: -2px; }
+  @media (max-width: 740px) {
+    .profile { padding: 28px 0 36px; }
+    img { width: 88px; height: 88px; border-width: 3px; }
+    .intro h1, h1 { font-size: clamp(26px,7.45vw,31px); margin-top: 14px; }
+    .role { font-size: 16px; margin-top: 8px; }
+    .intro-line { font-size: 15px; margin-top: 4px; line-height: 1.8; max-width: 20em; }
+    .intro-line br { display: initial; }
+    .contacts { margin-top: 16px; gap: 7px; }
+    .external { display: none; }
+  }
+  @media (max-width: 365px) {
+    .contacts { gap: 5px; }
+    .contacts .btn { padding-inline: 7px; }
+  }
+</style>

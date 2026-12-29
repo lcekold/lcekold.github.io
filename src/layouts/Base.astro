@@ -1,0 +1,94 @@
+---
+import Icon from '../components/Icon.astro';
+import {getProjects} from '../lib/site.mjs';
+import {origin, profile} from '../data/site.mjs';
+import favicon from '../assets/terminal.svg?url';
+import '../styles/base.css';
+
+const {title, active, description = profile.intro, article = false, printOnly = false, noindex = false} = Astro.props;
+const projects = await getProjects();
+const pageTitle = title ? title + ' · 朝花夕拾' : '朝花夕拾 · lcekold 的嵌入式软件笔记';
+const canonical = new URL(Astro.url.pathname, origin);
+const nav = [
+  ['home', '/', '首页'], ['notes', '/notes/', '笔记库'],
+];
+if (projects.length) nav.push(['projects', '/projects/', '项目经历']);
+nav.push(['about', '/about/', '关于我']);
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="description" content={description} />
+    <meta name="author" content={profile.name} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={article ? 'article' : 'website'} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:url" content={canonical} />
+    {noindex && <meta name="robots" content="noindex,follow" />}
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+    <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="朝花夕拾" />
+    <title>{pageTitle}</title>
+    <script is:inline>
+      /* 首次绘制之前选择主题。隐私模式下存储不可用时仍遵循系统偏好。 */
+      let choice;
+      try { choice = localStorage.getItem('blog-theme'); } catch {}
+      document.documentElement.dataset.theme = choice === 'dark' || choice === 'light'
+        ? choice : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    </script>
+    <slot name="head" />
+  </head>
+  <body class:list={[{'print-page': printOnly}]}>
+    <a class="skip" href="#main">跳至正文</a>
+    {!printOnly &&
+      <header class="site-header" data-pagefind-ignore>
+        <div class="wrap header-inner">
+          <a class="brand" href="/" aria-label="朝花夕拾首页">
+            <span class="brand-mark"><Icon name="terminal" size={18}/></span>朝花夕拾
+          </a>
+          <nav class:list={['main-nav', {'with-projects': projects.length}]} aria-label="网站导航">
+            {nav.map(
+              /******************************************************************************
+- brief     : 通过原生链接显示当前可访问的栏目。
+- param     : [in] entry - 栏目标识、网址与名称
+- Return    : 带当前栏目提示的导航链接
+- Note      : None
+ ******************************************************************************/
+              ([key, url, label]) => (
+                <a href={url} aria-current={active === key ? 'page' : undefined}>
+                  {label}
+                </a>
+              )
+            )}
+          </nav>
+          <div class="utilities">
+            <a class="site-search" href="/search/" aria-label="搜索笔记" aria-keyshortcuts="Control+k Meta+k">
+              <Icon name="find" size={18}/><span>搜索笔记</span><kbd>Ctrl K</kbd>
+            </a>
+            <button class="theme" type="button" aria-label="切换明暗主题" hidden>
+              <span class="moon"><Icon name="moon" size={20}/></span>
+              <span class="sun"><Icon name="sun" size={20}/></span>
+            </button>
+          </div>
+        </div>
+      </header>
+    }
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    {!printOnly &&
+      <footer class="site-footer wrap" data-pagefind-ignore>
+        <span>lcekold <span aria-hidden="true">/</span> 朝花夕拾</span>
+        <a href="/notes/">笔记库</a>
+        <a href="/about/">关于我</a>
+        <a href="/rss.xml">RSS</a>
+      </footer>
+    }
+    <script src="../scripts/navigation.mjs"></script>
+  </body>
+</html>

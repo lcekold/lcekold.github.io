@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import NoteList from '../components/library/NoteList.astro';
+import {getNotes} from '../lib/site.mjs';
+
+const notes = (await getNotes()).slice(0,3);
+---
+<Base title="找不到页面" noindex>
+  <div class="wrap missing">
+    <section>
+      <span>404　/　朝花夕拾</span>
+      <h1>这条链接找不到笔记</h1>
+      <p>可以搜索原来的标题，或到笔记库按目录查找。</p>
+      <div>
+        <a class="btn primary" href="/search/">搜索笔记<Icon name="find" size={16}/></a>
+        <a class="btn" href="/notes/">浏览笔记库</a>
+      </div>
+    </section>
+    <h2>常用入口</h2>
+    <NoteList {notes}/>
+  </div>
+</Base>
+<style>
+  .missing { max-width: 760px; padding-bottom: 65px; }
+  section { text-align: center; padding: clamp(45px,8vw,90px) 0; }
+  span { color: var(--blue); font: 15px var(--mono); }
+  h1 { margin: 15px 0; font-size: clamp(25px,4vw,36px); }
+  h2 { font-size: 21px; }
+  p { color: var(--muted); margin-bottom: 25px; }
+  section > div { display: flex; justify-content: center; gap: 12px; }
+</style>

@@ -1,0 +1,16 @@
+---
+import Library from '../../../components/library/Library.astro';
+import { buildCatalog } from '../../../components/library/catalog.mjs';
+import { getNotes } from '../../../lib/site.mjs';
+
+/******************************************************************************
+- brief     : 为笔记库的目录和非首页分页生成静态路由
+- param     : None
+- Return    : 公开目录的路径及各页笔记数据
+- Note      : 笔记库首页由 notes/index.astro 独立生成
+ ******************************************************************************/
+export async function getStaticPaths() {
+    return buildCatalog(await getNotes()).pages;
+}
+---
+<Library {...Astro.props} />

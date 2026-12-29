@@ -1,0 +1,136 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import {origin, profile} from '../../data/site.mjs';
+import {getNotes, getProjects} from '../../lib/site.mjs';
+const notes = await getNotes();
+const projects = await getProjects();
+const entries = [];
+const other = [];
+const chosen = new Map([
+  ['ethercat-redundancy', ['工业通信', '对照线型接线与冗余接线，分析断点对通信路径的影响。']],
+  ['freertos-mutex', ['实时系统', '用三个不同优先级的任务解释互斥量的作用和优先级反转。']],
+  ['bootloader-app', ['固件开发', '从存储布局、接收升级数据讲到启动应用。']],
+]);
+for (const note of notes) {
+  if (chosen.has(note.slug)) entries.push({item:note, description:chosen.get(note.slug)});
+  if (['linux-realtime','can-transceiver','c-stack'].includes(note.slug)) other.push(note);
+}
+---
+<Base title="lcekold 的个人简历" active="about" printOnly noindex>
+  <div class="wrap actions no-print">
+    <a class="jump" href="/about/"><Icon name="back"/>关于我</a>
+    <button class="btn primary" type="button" id="print-resume" hidden><Icon name="print"/>打印或保存 PDF</button>
+  </div>
+  <article class="folio">
+    <header>
+      <h1>{profile.name}</h1>
+      <p>{profile.role}</p>
+      <a href={profile.github}>github.com/lcekold</a>
+    </header>
+    <p class="intro">{profile.intro}</p>
+    {projects.length > 0 &&
+      <section>
+        <h2>代表项目</h2>
+        {projects.slice(0,1).map(
+          /******************************************************************************
+- brief     : 从确认公开的案例中提取职责与验证结果。
+- param     : [in] item - 已公开的项目
+- Return    : 个人简历中的案例摘要
+- Note      : None
+ ******************************************************************************/
+          (item) => (
+            <div class="case">
+              <strong><a href={origin + item.url}>{item.title}</a></strong>
+              <p>{item.role}</p><p>{item.result}</p>
+              <a href={origin + item.url} class="address">{origin.slice(8) + item.url}</a>
+            </div>
+          )
+        )}
+      </section>
+    }
+    {entries.length > 0 && <section>
+      <h2>技术方向与代表笔记</h2>
+      {entries.map(
+        /******************************************************************************
+- brief     : 以可阅读的笔记作为技术方向的依据，打印时提供完整访问路径。
+- param     : [in] entry - 公开笔记、方向及内容说明
+- Return    : 笔记概要及可点击的地址
+- Note      : None
+ ******************************************************************************/
+        ({item,description}) => (
+          <div class="case row">
+            <span>{description[0]}</span>
+            <div>
+              <strong><a href={origin + item.url}>{item.title}</a></strong>
+              <p>{description[1]}</p>
+              <a class="address" href={origin + item.url}>{origin.slice(8) + item.url}</a>
+            </div>
+          </div>
+        )
+      )}
+    </section>}
+    {other.length > 0 && projects.length === 0 &&
+      <section>
+        <h2>其他笔记</h2>
+        <p>{other.map(
+          /******************************************************************************
+- brief     : 列出补充阅读链接，保留笔记中的原始技术名称。
+- param     : [in] item - 笔记元数据
+              [in] index - 以零起计的位置
+- Return    : 带分隔符的独立链接
+- Note      : None
+ ******************************************************************************/
+          (item, index) => <>{index > 0 && '、'}<a href={origin + item.url}>{item.title}</a></>
+        )}</p>
+      </section>
+    }
+    <footer>朝花夕拾　·　<a href={origin}>lcekold.github.io</a></footer>
+  </article>
+  <script>
+    const button = document.querySelector<HTMLButtonElement>('#print-resume')!;
+    button.hidden = false;
+    button.addEventListener('click', window.print.bind(window));
+  </script>
+</Base>
+<style>
+  .actions { display: flex; justify-content: space-between; margin-block: 22px; max-width: 800px; }
+  .folio {
+    width: min(90%,800px); margin: 0 auto 55px; padding: clamp(30px,6vw,65px);
+    color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    line-height: 1.75; border-radius: 9px; font-size: 15px; overflow-wrap: anywhere;
+  }
+  header { position: relative; }
+  h1 { font-size: 38px; letter-spacing: -.02em; }
+  header p { font-size: 19px; font-weight: 610; margin-top: 6px; }
+  .intro { margin-top: 15px; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  a:hover { text-decoration: underline; }
+  header a, .address, footer { font-family: var(--mono); font-size: 13px; }
+  header a { position: absolute; right: 0; bottom: 3px; }
+  h2 { font-size: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin: 28px 0 14px; }
+  .case { margin: 15px 0; break-inside: avoid; }
+  .row { display: grid; grid-template-columns: 90px 1fr; gap: 6px; }
+  .row span, strong a { color: var(--ink); font-weight: 630; }
+  .row p { color: var(--muted); }
+  footer { margin-top: 32px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); }
+  @media screen and (max-width: 650px) {
+    .folio { padding: 24px 18px; }
+    header a { position: static; }
+    .row { grid-template-columns: 1fr; margin-bottom: 24px; }
+    .row span { font-size: 13px; color: var(--blue); }
+    .address { font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+    .row > div { min-width: 0; }
+  }
+  @page { size: A4; margin: 16mm 17mm; }
+  @media print {
+    .folio {
+      width: 100%; padding: 0; margin: 0; border: none; color: #17212e; background: white;
+      --ink: #17212e; --blue: #15569a; --muted: #36435a; --border: #b3bdcb; --line: #bbc7d6;
+      line-height: 1.6; font-size: 11pt;
+    }
+    .address { font-size: 9pt; }
+    h2 { margin-top: 19px; }
+    footer { margin-top: 21px; }
+  }
+</style>
