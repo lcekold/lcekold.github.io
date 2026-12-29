@@ -1,0 +1,45 @@
+{
+  "name": "chaohuaxishi",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.20.0",
+  "engines": {
+    "node": "26.13.0",
+    "npm": "11.20.0"
+  },
+  "scripts": {
+    "prepareSite": "node scripts/prepare.mjs",
+    "build": "npm run prepareSite && astro build && pagefind --site dist && npm run verify",
+    "dev": "npm run prepareSite && astro dev --host 127.0.0.1",
+    "preview": "astro preview --host 127.0.0.1",
+    "test": "node --test scripts/tests/*.test.mjs",
+    "verify": "node scripts/verify.mjs",
+    "test:browser": "node scripts/browser.mjs",
+    "test:release": "node scripts/rehearse.mjs",
+    "test:performance": "node scripts/performance.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.4",
+    "beautiful-mermaid": "1.1.3",
+    "highlight.js": "11.13.0",
+    "katex": "0.19.4",
+    "linkedom": "0.18.15",
+    "markdown-it": "15.2.2",
+    "markdown-it-texmath": "1.0.0",
+    "pagefind": "1.6.0",
+    "sanitize-html": "2.19.0",
+    "sharp": "0.35.6",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.9.1",
+    "playwright-core": "1.66.1"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
+  }
+}

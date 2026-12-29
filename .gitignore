@@ -36,3 +36,15 @@ Temporary Items
 # 笔记整理过程中的临时产物
 _pdfimg/
 _pdfimg_*.py
+
+# 博客构建依赖、预处理数据、本地预览和验收报告
+/node_modules/
+/.astro/
+/.cache/
+/dist/
+/reports/
+/playwright-report/
+/test-results/
+/.env
+/.env.*
+npm-debug.log*
