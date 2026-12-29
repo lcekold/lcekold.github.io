@@ -217,6 +217,8 @@ export function restoreDirectory(saved) {
     input.addEventListener('input', filterTree);
     document.getElementById('dir-close').addEventListener('click', closeSearch);
     listing.addEventListener('click', rememberDirectory);
+    /* 读者折叠后立即刷新时，浏览器可能还没派发 toggle 事件。 */
+    window.addEventListener('pagehide', rememberGuide);
     window.addEventListener('pagehide', rememberDirectory);
     window.addEventListener('pageshow', returnToLink);
 }
