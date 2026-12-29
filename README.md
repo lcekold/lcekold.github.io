@@ -1,27 +1,80 @@
-**这个博客系统基于TinyBlog做的的修改，适合做点笔记。** [TinyBlog的Github主页](https://github.com/YangHanqing/tinyblog)
+# 朝花夕拾
 
-### 博客介绍
-1. 博客地址：https://github.com/lcekold/
-2. 基于blog目录生成md文件树，支持搜索文章，非常适合平时做些笔记。特别是githubApi有访问频率限制的时候。
-3. 图片默认是放在md文件所在的目录。加载的时候回主动替换图片url，平时编辑器查看也更方便。不依赖文件服务器。
-4. 支持锚点定位和文章链接。
-5. 使用editormd插件用于把md文档转换成html。并支持目录自动生成。
-6. 使用gitalk集成评论功能。
-7. 使用config.json作为全局配置，使用时只需修改关键参数。
+我在这里记录固件开发、实时系统和工业通信中的问题与解法。本站用 Astro 构建中文静态页面，Pagefind 在读者搜索时加载索引。作者在 `blog/` 写 Markdown，GitHub Actions 在 `master` 收到推送后构建和发布。
 
-### 配置说明
-1. 配置文件config.json说明，开启评论功能需要配置[clientID][clientSecret][commentRepo]三项属性。详见gitalk文档 https://github.com/gitalk/gitalk/blob/master/readme-cn.md
-   
-    ```js
-    {
-        "username": "lcekold",//github用户名
-        "homePage": "blog/ABOUT/About Me.md",//主页的md文档路径
-        "isCommentOn":true,// 是否开启评论功能
-        "clientID":"bd98ae7094366c0c7473", //客户端id
-        "clientSecret":"238af78bbd953bd880d286ea5deef43f84c91638",//密钥
-        "commentRepo":"blogComment" //评论所在仓库，需要新建。
-    }
-    ```
+[笔记库](https://lcekold.github.io/notes/) · [技术专题](https://lcekold.github.io/topics/) · [关于我](https://lcekold.github.io/about/)
 
-    
-    
+## 作者怎样添加笔记
+
+作者可以在 `blog/` 的八个普通笔记目录中写作。目录包括 `编程语言`、`工具`、`工控`、`计算机基础`、`前端`、`嵌入式与硬件`、`视觉` 和 `Linux`。例如，作者在 `blog/嵌入式与硬件/通信协议/串口抓包.md` 写入以下两行，并在相同目录放入 `uart.png`。
+
+```markdown
+# 串口抓包时如何识别一帧数据
+![串口数据帧的起止位置](./uart.png)
+```
+
+构建器自动创建目录、静态正文、小节锚点、搜索索引、订阅和站点地图。相对路径按照当前笔记所在目录解析，文件名的大小写必须一致。共享图片可以放在 `img/`。作者引用文件名中的 `#`、空格时，可分别写成 `%23`、`%20`。笔记之间以 `[标题](./另一篇.md)` 互相引用。
+
+| 可选字段 | 使用方法 |
+|---|---|
+| `title`、`summary` | 作者可以指定标题和列表摘要。普通笔记缺少标题时，构建器取唯一的一级标题。若一级标题数量为零或大于一，构建器使用文件名。编辑选读的展示名称和问题摘要由 `src/data/selection.mjs` 管理。 |
+| `tags` | 作者可用 YAML 列表标注协议和技术名称，例如 `[UART, DMA]`。 |
+| `date`、`updated` | 作者知道写作日期或修改日期时，可填 `YYYY-MM-DD`。站点不把复制文件或构建的时间作为写作日期。 |
+| `draft: true`、`public: false` | 任一标记都会排除这篇文章。布尔值不加引号。正文、搜索、订阅、站点地图和该文章独用的附件均不发布。 |
+| `slug` | 作者可显式指定短网址标识，使用小写英文字母、数字和单连字符。缺省地址基于完整相对路径。构建器遇到重复地址会停止。 |
+
+元数据写在文件开头的两行 `---` 之间。旧文不需要批量补字段。移动或重命名文章时，作者需在 `src/data/selection.mjs` 的 `moved` 中增加一对完整的仓库相对路径，例如 `['blog/Linux/旧名.md', 'blog/Linux/新名.md']`。新文件沿用原短地址，旧版 `?tid=` 的两个路径都能找到正文。原文已有 `slug` 时，作者应保留该值。
+
+同一目录里多篇文章使用相同标题时，笔记库与搜索结果会同时显示文件名。搜索索引收录正文和原文件名，并按 `pagefind.yml` 保留 `+` 和 `#`，方便查找 `C++`、`Bootloader+APP` 和 `MQTT发布#`。读者可以按 `Ctrl K` 或 `⌘ K` 打开搜索。输入关键词后，按 `↓` 直接选中首条结果，用上下键切换，按回车打开。在首条结果上按 `↑` 可返回输入框。
+
+## 作者怎样决定公开范围
+
+普通笔记也可能包含设备号、内部路径、账号、日志和抓包数据。作者在推送前需要审阅正文、截图和附件。公开仓库中的原文件可以直接下载，草稿标记只控制站点产物。作者应在私有位置处理未脱敏的资料。
+
+- 构建器在 `src/lib/policy.mjs` 维护目录、待审素材和风险检查规则，在 `reports/migration.json` 逐篇记录去向。旧自述映射至 `/about/`。实验室与项目、工作材料、暂未核实的配置、空文和未引用附件保留在源目录。
+- 构建器只为实际可见的文章复制允许的本地配图。原文件始终留在原处。页面保留受支持的远程图片链接，远程服务失效时展示文字说明。公式用本地 KaTeX 资源，图表优先生成可放大的静态图，不能转换时页面保留源码。
+- 个人页在没有公开项目时展示代表笔记。作者需要展示案例时，在 `projects/` 另建已脱敏的 Markdown，设置 `public: true`，填写 `title`、`summary`、`role`、`decision`、`result` 和 `evidence`。这些字段依次说明标题、问题、个人职责、技术取舍、实际验证结果和公开证据。正文补充环境和限制。作者应逐项核实事实。构建器只能检查字段和明显风险，不能证明个人贡献。
+
+## 开发者怎样在本地复现
+
+| 环境 | 旧站 | 当前仓库 | 恢复方法 |
+|---|---|---|---|
+| Node.js 与 npm | 旧站没有指定构建工具链 | 本机已有 `Node.js 26.13.0` 和 `npm 11.20.0`，项目用 `.nvmrc` 与 `package.json` 固定同版本。 | 本次没有覆盖全局安装。开发者切回其他项目时沿用该项目环境。 |
+| 页面与搜索 | 浏览器请求 GitHub 文件树并按文件名过滤 | `Astro 7.5.4` 构建静态正文，`Pagefind 1.6.0 Extended` 按中文分词建立索引。项目通过 npm 官方仓库安装依赖，`package-lock.json` 记录确切版本。 | 开发者用上一份通过检查的源码和配套锁文件执行 `npm ci`。 |
+| 旧入口与讨论 | `index.html`、`core/` 和 `lib/` 驱动旧页面与 Gitalk | `src/scripts/legacy.mjs` 仅在检测到 `tid` 时加载公开映射表。旧版讨论仓库为 `blogComment`，原规则为 `md5(tid)`，其中 `tid` 是原始相对路径。 | 讨论记录保留。若恢复评论，维护者需先核实旧讨论关联和服务端认证方式。 |
+
+开发者在仓库根目录使用匹配版本的 Node.js 和 npm，按顺序执行以下命令。Windows PowerShell 限制脚本执行时，开发者可以使用 `npm.cmd`。
+
+```sh
+npm ci
+npm test
+npm run build
+npm run preview -- --port 4321
+```
+
+开发者打开 [本机预览](http://127.0.0.1:4321/) 查看生产页面。预览只监听回环地址。修改笔记后，开发者重新执行 `npm run build` 可刷新正文与搜索索引。`npm run dev` 方便调试界面，生产搜索验收使用构建后的预览。
+
+| 命令 | 检查范围和证据 |
+|---|---|
+| `npm test` | 单元测试检查公开策略、文件名、图文解析、旧书签、目录分页和代码内容。 |
+| `npm run build` | 构建器先生成受控内容，再用 Astro 生成网页、Pagefind 创建索引，最后检查产物。任一步失败都会返回非零退出码。 |
+| `npm run verify` | 开发者可单独复验当前 `dist/`。本机 `reports/verification.json` 记录静态页、链接、锚点、索引与首屏预算。 |
+| `npm run test:release` | 隔离演练使用合成笔记、配图和项目，核对草稿、缺图、重名地址和附件权限。测试还会从本机备份恢复损坏的输出，按文件指纹验证。结果写入 `reports/rehearsal.json`。 |
+| `npm run test:browser` | 开发者保留 `4321` 端口的预览，在另一终端运行。测试使用本机独立的无头 Chrome，保存 `reports/browser.json`、`reports/screenshots/` 和 `reports/resume.pdf`。 |
+| `npm run test:performance` | 开发者保留同一预览。Lighthouse 对首页、笔记库、普通笔记和长文各运行三次移动端测试，报告写入 `reports/lighthouse/`。 |
+
+本机报告可能包含待审文件名。开发者不提交 `reports/`、`.cache/`、`.astro/`、`node_modules/` 或 `dist/`。如果构建器提示内容缺失，开发者先查 `reports/content-issues.json` 和 `reports/media.json`，核对文件名、相对路径、大小写与公开许可，再重新构建。
+
+## 维护者怎样发布与恢复
+
+1. 维护者首次切换前，在仓库的 Pages 设置中确认来源为 GitHub Actions，并核实旧 OAuth 凭据已撤销或轮换。原站曾在浏览器使用明文凭据，移除旧脚本无法撤销凭据。处理办法参见 [GitHub 凭据泄露处置指南](https://docs.github.com/en/code-security/tutorials/remediate-leaked-secrets/remediating-a-leaked-secret)。
+2. 开发者按协作规范核对改动、测试和授权范围。发布分支 `master` 收到推送后，工作流 `.github/workflows/pages.yml` 自动安装锁定依赖并执行检查。合并请求只做检查。开发者无需手改文章索引或使用 `gitsync.bat`。
+3. 构建任务只上传通过检查的 `dist/`。部署任务串行运行，部署前核对 `master` 的最新提交，跳过已经过期的常规构建。发布生效后，读者刷新页面即可访问新内容。维护者需用新会话核对首页、旧链接、正文、本地图片和检索结果，并记录实际耗时。
+4. 如果构建失败，上一版网页继续提供服务。首发前应在本地留存通过检查的静态产物。维护者不能把含有旧凭据的历史站点重新发布。
+
+### 已上线版本怎样回退
+
+1. 维护者选择此前通过检查的提交，按当前的公开范围重新核对该版本的文章和附件。已经撤回的内容不得重新发布。
+2. 获得回退授权后，维护者把仓库的 Actions 变量 `PAGES_SAFE_RESTORE_SHA` 设为目标版本的完整 40 位提交 SHA。从 `master` 手动运行工作流时，在 `restore` 中填写相同的值。普通推送不需要这个变量。
+3. 工作流核对目标属于触发时的发布分支历史，按当时的锁文件重建和复验。部署前如果 `master` 已有更新，工作流跳过这次回退，避免覆盖新的修复。
+4. 维护者确认线上页面符合预期后清除回退变量，并修复主分支。后续推送将再次发布主分支版本。
